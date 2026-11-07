@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 import plistlib
 import subprocess
+import tempfile
 
 
 def run(*args, capture=False):
@@ -130,7 +131,20 @@ def main():
             raise SystemExit('Quarantine remains on the Store app bundle')
         package = args.output / ('QC-Remote-' + source_info['CFBundleShortVersionString'] + '-AppStore.pkg')
         run('productbuild', '--component', str(app), '/Applications', '--sign', args.installer_identity, str(package))
+        if 'com.apple.quarantine' in run('xattr', str(package), capture=True).stdout.splitlines():
+            run('xattr', '-d', 'com.apple.quarantine', str(package))
         run('pkgutil', '--check-signature', str(package))
+        # Inspect the actual installer payload, including the embedded profile,
+        # rather than assuming productbuild preserved the clean input bundle.
+        with tempfile.TemporaryDirectory(prefix='qcr-store-package-') as temp:
+            expanded = Path(temp) / 'expanded'
+            run('pkgutil', '--expand-full', str(package), str(expanded))
+            payload_app = expanded / 'org.freevia.qcremote.pkg' / 'Payload' / 'QC Remote.app'
+            if not (payload_app / 'Contents' / 'embedded.provisionprofile').is_file():
+                raise SystemExit('Installer payload is missing the embedded provisioning profile')
+            if 'com.apple.quarantine' in run('xattr', '-r', str(expanded), capture=True).stdout:
+                raise SystemExit('Quarantine remains in the Store installer payload')
+            run('codesign', '--verify', '--deep', '--strict', str(payload_app))
     manifest = {'version': source_info['CFBundleShortVersionString'], 'architecture': sorted(architecture), 'development': args.development, 'identity': args.identity, 'profileUUID': profile['UUID'] if profile else None, 'app': str(app.resolve()), 'package': str(package.resolve()) if package else None, 'sandboxE2EVerified': False, 'uploaded': False}
     (args.output / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
     print(json.dumps(manifest, indent=2))
