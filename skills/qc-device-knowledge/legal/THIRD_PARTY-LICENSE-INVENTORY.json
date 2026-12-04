@@ -653,7 +653,7 @@
     {
       "ecosystem": "cargo",
       "name": "cookie",
-      "version": "0.18.2",
+      "version": "0.18.3",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/SergioBenitez/cookie-rs",
       "licenseTextHashes": [
@@ -9412,7 +9412,7 @@
         "LICENSE-MIT"
       ],
       "components": [
-        "cargo:cookie@0.18.2"
+        "cargo:cookie@0.18.3"
       ]
     },
     {
@@ -11204,7 +11204,7 @@
         "LICENSE-APACHE"
       ],
       "components": [
-        "cargo:cookie@0.18.2"
+        "cargo:cookie@0.18.3"
       ]
     },
     {
