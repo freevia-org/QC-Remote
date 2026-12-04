@@ -197,6 +197,13 @@ test('the Capacitor CLI stays on a release without the xcode dependency chain', 
     assert.ok(!('xcode' in (locked.dependencies ?? {})), `@capacitor/cli ${locked.version} depends on xcode`);
   }
   assert.equal(lock.packages['node_modules/tar']?.version, '8.0.4', 'the lockfile does not apply the CLI tar security override');
+  const crossSpawnVersions = Object.entries(lock.packages)
+    .filter(([path]) => path === 'node_modules/cross-spawn' || path.endsWith('/node_modules/cross-spawn'))
+    .map(([, entry]) => entry.version);
+  assert.ok(crossSpawnVersions.length > 0, 'cross-spawn is missing from the lockfile');
+  assert.ok(crossSpawnVersions.every((version) => version === '7.1.2'), `vulnerable cross-spawn version in lockfile: ${crossSpawnVersions.join(', ')}`);
+  assert.equal(readJson('package.json').overrides.ws, '8.23.0');
+  assert.equal(lock.packages['node_modules/ws']?.version, '8.23.0', 'the Cloudflare workspace lockfile does not apply the ws security override');
   assert.ok(!lock.packages['node_modules/xcode'], 'xcode is in the lockfile');
 });
 
