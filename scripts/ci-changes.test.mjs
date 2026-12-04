@@ -224,9 +224,11 @@ test('Linux checks use GitHub-hosted runners and release requires the hosted App
   assert.match(release, /^ {4}runs-on: ubuntu-24\.04$/m);
   assert.match(release, /^      checks: read$/m);
   assert.match(release, /Swatinem\/rust-cache@[0-9a-f]{40} # v[\d.]+\n\s+with:\n\s+workspaces: apps\/windows\/src-tauri -> target/);
+  assert.match(release, /"GLib backport in optimized mode"/);
   for (const [job, name] of [
     ['native-linux', 'Headless broker on native Linux'],
     ['linux-desktop-host', 'Linux Tauri host and resident tray'],
+    ['linux-glib-release', 'GLib backport in optimized mode'],
   ]) {
     const start = text.indexOf(`\n  ${job}:\n`) + 1;
     assert.ok(start > 0, job);
@@ -624,6 +626,41 @@ test('self-hosted Cargo jobs keep a persistent target directory and hosted jobs 
       assert.match(step, /runner\.environment == 'github-hosted'/, `${name}: ${step.split('\n')[0]}`);
     }
   }
+});
+
+// linux-broker.yml runs only on GitHub-hosted runners, so the self-hosted
+// admission budget guards it once carried were skipped steps that never ran.
+// Its job timeouts are now the real execution bounds.
+test('Linux broker jobs are hosted-only, with no dead self-hosted budget guards and bounded timeouts', () => {
+  const text = workflow('linux-broker.yml');
+  assert.doesNotMatch(text, /-i5-|runner_budget|runner_work_budget/);
+  const jobsText = text.slice(text.indexOf('\njobs:\n') + 7);
+  for (const match of jobsText.matchAll(/^ {2}([a-z][a-z0-9-]*):\n((?: {4}.*\n|\s*\n)*?)(?= {4}steps:)/gm)) {
+    assert.match(match[2], /^ {4}runs-on: ubuntu-24\.04$/m, match[1]);
+    const minutes = Number(match[2].match(/^ {4}timeout-minutes: (\d+)$/m)?.[1]);
+    assert.ok(minutes > 0 && minutes <= 60, `${match[1]} timeout ${minutes}`);
+  }
+});
+
+test('the optimized GLib backport test runs beside the Linux desktop host job, not inside it', () => {
+  const text = workflow('linux-broker.yml');
+  const glibTest = 'cargo +stable test --release --locked --features tray-sidecar,custom-protocol --test glib_variant_iter_backport';
+  const host = text.slice(text.indexOf('\n  linux-desktop-host:\n'), text.indexOf('\n  linux-glib-release:\n'));
+  const glib = text.slice(text.indexOf('\n  linux-glib-release:\n'), text.indexOf('\n  linux-preview-release:\n'));
+  assert.ok(host.length > 0 && glib.length > 0);
+  assert.ok(!host.includes(glibTest), 'the desktop host job no longer builds the release profile');
+  assert.ok(glib.includes(glibTest));
+  assert.doesNotMatch(glib, /^    needs:/m, 'it starts with the other check jobs');
+  assert.match(glib, /npm run build --workspace @qc-remote\/windows/, 'custom-protocol embeds the built frontend');
+  assert.match(glib, /TAURI_CONFIG=/);
+  assert.match(glib, /key: linux-glib-release/);
+});
+
+test('the iOS build can fall back to a GitHub-hosted Mac when the Mac mini is unavailable', () => {
+  const text = workflow('ios.yml');
+  assert.deepEqual(declaredEvents(text), ['workflow_dispatch']);
+  assert.match(text, /^      runner:\n(?: {8}.*\n)*? {8}options: \[local, hosted\]\n {8}default: local$/m);
+  assert.match(text, /^    runs-on: \$\{\{ inputs\.runner == 'hosted' && 'macos-15' \|\| 'qc-remote-macmini' \}\}$/m);
 });
 
 test('the relay job runs the Workers-runtime KV fence suite', () => {
