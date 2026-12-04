@@ -180,14 +180,14 @@ test('type-only packages are never runtime dependencies', () => {
 });
 
 test('the Capacitor CLI stays on a release without the xcode dependency chain', () => {
-  // @capacitor/cli 8.5 depends on `xcode`, which brings an old `uuid` (^7)
-  // and `simple-plist`; that chain was removed from the lock as vulnerable.
-  // 8.4.3 does not depend on `xcode`, so the CLI is pinned exactly while @capacitor/core and
-  // @capacitor/android float on ^8.5. Lift the pin only to a CLI release whose
-  // locked entry below no longer depends on `xcode`.
+  // Keep the CLI on 8.4.3: later 8.x releases add `xcode`, which brings the
+  // previously removed uuid@7/simple-plist chain. The CLI's tar dependency is
+  // narrowly overridden to the tar 8 security floor; assert the lock resolves
+  // that override rather than only trusting the manifest declaration.
   const spec = readJson('apps/android/package.json').devDependencies['@capacitor/cli'];
   assert.match(spec, /^\d+\.\d+\.\d+$/, '@capacitor/cli must stay an exact version');
   assert.equal(readJson('apps/ios/package.json').devDependencies['@capacitor/cli'], spec);
+  assert.equal(readJson('package.json').overrides['@capacitor/cli'].tar, '8.0.4');
   const lockedCopies = Object.entries(lock.packages)
     .filter(([path]) => path === 'node_modules/@capacitor/cli' || path.endsWith('/node_modules/@capacitor/cli'))
     .map(([, entry]) => entry);
@@ -196,6 +196,7 @@ test('the Capacitor CLI stays on a release without the xcode dependency chain', 
     assert.equal(locked.version, spec, `@capacitor/cli ${locked.version} does not match ${spec}`);
     assert.ok(!('xcode' in (locked.dependencies ?? {})), `@capacitor/cli ${locked.version} depends on xcode`);
   }
+  assert.equal(lock.packages['node_modules/tar']?.version, '8.0.4', 'the lockfile does not apply the CLI tar security override');
   assert.ok(!lock.packages['node_modules/xcode'], 'xcode is in the lockfile');
 });
 
