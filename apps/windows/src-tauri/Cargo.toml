@@ -133,7 +133,7 @@ plist = "1.10"
 # Exercise the patched public iterator API in the Linux Tauri CI job; this is
 # already a transitive runtime dependency through Tauri/Wry on Linux.
 glib = "=0.18.5"
-zbus = { version = "=6.5.0", default-features = false, features = ["default-rt", "service"] }
+zbus = { version = "=6.6.0", default-features = false, features = ["default-rt", "service"] }
 
 [dev-dependencies]
 # Cross-platform TCP backpressure fixtures also run on Linux.

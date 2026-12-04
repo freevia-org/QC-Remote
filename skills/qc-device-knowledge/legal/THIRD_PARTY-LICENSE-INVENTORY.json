@@ -4203,7 +4203,7 @@
     {
       "ecosystem": "cargo",
       "name": "sha2",
-      "version": "0.11.2",
+      "version": "0.11.3",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/RustCrypto/hashes",
       "licenseTextHashes": [
@@ -5409,7 +5409,7 @@
     {
       "ecosystem": "cargo",
       "name": "webbrowser",
-      "version": "1.2.7",
+      "version": "1.2.8",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/amodm/webbrowser-rs",
       "licenseTextHashes": [
@@ -5826,7 +5826,7 @@
     {
       "ecosystem": "cargo",
       "name": "zbus_macros",
-      "version": "6.5.0",
+      "version": "6.6.0",
       "license": "MIT",
       "sourceUrl": "https://github.com/z-galaxy/zbus/",
       "licenseTextHashes": [
@@ -5836,7 +5836,7 @@
     {
       "ecosystem": "cargo",
       "name": "zbus_utils",
-      "version": "6.1.0",
+      "version": "6.2.0",
       "license": "MIT",
       "sourceUrl": "https://github.com/z-galaxy/zbus/",
       "licenseTextHashes": [
@@ -5846,7 +5846,7 @@
     {
       "ecosystem": "cargo",
       "name": "zbus",
-      "version": "6.5.0",
+      "version": "6.6.0",
       "license": "MIT",
       "sourceUrl": "https://github.com/z-galaxy/zbus/",
       "licenseTextHashes": [
@@ -5948,7 +5948,7 @@
     {
       "ecosystem": "cargo",
       "name": "zip",
-      "version": "9.8.2",
+      "version": "9.9.0",
       "license": "MIT",
       "sourceUrl": "https://github.com/zip-rs/zip2",
       "licenseTextHashes": [
@@ -9566,7 +9566,7 @@
       ],
       "components": [
         "cargo:sha1@0.11.0",
-        "cargo:sha2@0.11.2"
+        "cargo:sha2@0.11.3"
       ]
     },
     {
@@ -9792,7 +9792,7 @@
         "LICENSE"
       ],
       "components": [
-        "cargo:zip@9.8.2"
+        "cargo:zip@9.9.0"
       ]
     },
     {
@@ -10195,7 +10195,7 @@
         "LICENSE-APACHE"
       ],
       "components": [
-        "cargo:webbrowser@1.2.7"
+        "cargo:webbrowser@1.2.8"
       ]
     },
     {
@@ -10423,7 +10423,7 @@
         "LICENSE-MIT"
       ],
       "components": [
-        "cargo:webbrowser@1.2.7"
+        "cargo:webbrowser@1.2.8"
       ]
     },
     {
@@ -10711,9 +10711,9 @@
         "LICENSE"
       ],
       "components": [
-        "cargo:zbus@6.5.0",
-        "cargo:zbus_macros@6.5.0",
-        "cargo:zbus_utils@6.1.0"
+        "cargo:zbus@6.6.0",
+        "cargo:zbus_macros@6.6.0",
+        "cargo:zbus_utils@6.2.0"
       ]
     },
     {
@@ -11590,7 +11590,7 @@
         "cargo:inout@0.2.5",
         "cargo:sha1@0.11.0",
         "cargo:sha2@0.10.9",
-        "cargo:sha2@0.11.2"
+        "cargo:sha2@0.11.3"
       ]
     },
     {
