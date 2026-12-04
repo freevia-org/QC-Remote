@@ -47,6 +47,11 @@ def main():
     source_info = info(args.app)
     if source_info.get('CFBundleIdentifier') != 'org.freevia.qcremote':
         parser.error('Unexpected app bundle identifier')
+    # Export compliance: the Store build implements encryption outside Apple's
+    # OS (docs/macos-export-compliance.md). A bundle without this declaration
+    # was not built from tauri.appstore.conf.json's infoPlist merge.
+    if source_info.get('ITSAppUsesNonExemptEncryption') is not True:
+        parser.error('Store bundle must declare ITSAppUsesNonExemptEncryption = YES; see docs/macos-export-compliance.md')
     marker = ('qc-remote-macos-app-store-build:v1:' + source_info['CFBundleShortVersionString'] + ':end').encode()
     if marker not in (args.app / 'Contents/MacOS' / source_info['CFBundleExecutable']).read_bytes():
         parser.error('Editor is stale or was not built with macos-app-store')

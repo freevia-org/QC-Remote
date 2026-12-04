@@ -17,6 +17,7 @@
     "macOS": {
       "minimumSystemVersion": "13.0",
       "entitlements": "macos/store-app.entitlements",
+      "infoPlist": "macos/store-export-compliance.plist",
       "signingIdentity": "-",
       "files": {
         "Library/LoginItems/QC Remote Login.app": "../../../.artifacts/builds/store/QC Remote Login.app",
