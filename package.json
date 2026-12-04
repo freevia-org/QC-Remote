@@ -34,6 +34,9 @@
     "versions:test": "node --test scripts/app-version.test.mjs"
   },
   "overrides": {
+    "@capacitor/cli": {
+      "tar": "8.0.4"
+    },
     "@modelcontextprotocol/sdk": "1.32.2",
     "@modelcontextprotocol/client": "2.4.0",
     "sharp": "0.35.5",
