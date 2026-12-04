@@ -77,7 +77,8 @@ implementation and acceptance before creating a submission candidate:
   sandbox. Preserve explicit user selection and fail with useful diagnostics.
 - Prepare the app record, screenshots from the actual candidate, support and
   privacy URLs, review notes (including hardware access/demo instructions),
-  pricing/territories, and substantiated privacy, age, and export answers.
+  pricing/territories, and substantiated privacy, age, and export answers
+  (export compliance: [macos-export-compliance.md](macos-export-compliance.md)).
   Do not invent legal or privacy attestations.
 
 Apple review approval and public availability are separate from successful
