@@ -4278,7 +4278,7 @@ DEALINGS IN THE SOFTWARE.
 ================================================================================
 SHA-256: 47c8d25246e6cb7b53b7992247a5f3bd181ef782526b19e220ad7e7e05797ae0
 Source file names: LICENSE-MIT
-Applies to: cargo:cookie@0.18.2
+Applies to: cargo:cookie@0.18.3
 --------------------------------------------------------------------------------
 Copyright (c) 2017 Sergio Benitez
 Copyright (c) 2014 Alex Crichton
@@ -13863,7 +13863,7 @@ THE SOFTWARE.
 ================================================================================
 SHA-256: c859d211879e327ddaf0d0956e4e4e09b0c18bdbd895b033d5be627f0af3b64f
 Source file names: LICENSE-APACHE
-Applies to: cargo:cookie@0.18.2
+Applies to: cargo:cookie@0.18.3
 --------------------------------------------------------------------------------
 Apache License
                         Version 2.0, January 2004
