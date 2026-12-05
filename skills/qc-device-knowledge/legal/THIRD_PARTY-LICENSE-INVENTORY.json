@@ -7922,7 +7922,7 @@
       "name": "cliui",
       "version": "6.0.0",
       "license": "ISC",
-      "sourceUrl": "yargs/cliui",
+      "sourceUrl": "http://github.com/yargs/cliui",
       "licenseTextHashes": [
         "a6eaa92256a77944295ebaea9f185618ef533d22b70ea030a82f4a7850ba8695"
       ]
@@ -8184,7 +8184,7 @@
       "license": "MIT",
       "sourceUrl": "chalk/wrap-ansi",
       "licenseTextHashes": [
-        "1529f88b3675095087120854c6fa2cc1113ab2da2f88c4f6aa4ffe52e98ef81b"
+        "c9808a775260db5602f6a0c29f5f8b78e81f9666a33623fedfa34a22208b1063"
       ]
     },
     {
@@ -8192,7 +8192,7 @@
       "name": "y18n",
       "version": "4.0.3",
       "license": "ISC",
-      "sourceUrl": "yargs/y18n",
+      "sourceUrl": "https://github.com/yargs/y18n",
       "licenseTextHashes": [
         "b9cc78972af8e4170abae385b6d6f0f964d421e695561be74a769d6c526dc64a"
       ]
@@ -8437,15 +8437,6 @@
         "cargo:regex-automata@0.4.18",
         "cargo:regex-syntax@0.8.11",
         "cargo:regex@1.13.1"
-      ]
-    },
-    {
-      "sha256": "1529f88b3675095087120854c6fa2cc1113ab2da2f88c4f6aa4ffe52e98ef81b",
-      "names": [
-        "license"
-      ],
-      "components": [
-        "npm:wrap-ansi@6.2.0"
       ]
     },
     {
@@ -11283,7 +11274,8 @@
         "npm:p-try@2.2.0",
         "npm:path-exists@4.0.0",
         "npm:string-width@4.2.3",
-        "npm:strip-ansi@6.0.1"
+        "npm:strip-ansi@6.0.1",
+        "npm:wrap-ansi@6.2.0"
       ]
     },
     {
