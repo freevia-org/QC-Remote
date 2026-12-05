@@ -12,7 +12,7 @@ Restricted SDK terms requiring publisher review: 0. These are listed in the mach
 
 For copyleft components, exact-version source archive locations are provided in `legal/THIRD_PARTY-SOURCE-OFFER.md`. Where a dependency offers multiple licenses, the machine-readable inventory records QC Remote's selected license.
 
-Bundled license/NOTICE texts: 321; runtime components without any bundled license text: 0. License labels and source evidence remain recorded for every component.
+Bundled license/NOTICE texts: 320; runtime components without any bundled license text: 0. License labels and source evidence remain recorded for every component.
 
 ## Shipped components
 
