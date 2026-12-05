@@ -119,6 +119,10 @@ cssparser, cssparser-macros, dtoa-short, option-ext, selectors
 
 icu_collections, icu_locale_core, icu_normalizer, icu_normalizer_data, icu_properties, icu_properties_data, icu_provider, litemap, potential_utf, tinystr, writeable, yoke, yoke-derive, zerofrom, zerofrom-derive, zerotrie, zerovec, zerovec-derive
 
+#### Unlicense (1)
+
+ksni
+
 #### Zlib (2)
 
 foldhash, zlib-rs

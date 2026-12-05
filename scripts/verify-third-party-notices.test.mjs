@@ -28,9 +28,9 @@ import {
 } from './verify-third-party-notices.mjs';
 
 test('the shipped broker inventory includes every native dependency graph', () => {
+  const brokerRoots = SHIPPED_CARGO_ROOTS.filter(({ manifest }) => manifest === 'services/device-broker/Cargo.toml');
   assert.deepEqual(
-    SHIPPED_CARGO_ROOTS.filter(({ manifest }) => manifest === 'services/device-broker/Cargo.toml')
-      .map(({ target }) => target).sort(),
+    brokerRoots.map(({ target }) => target).sort(),
     [
       'aarch64-apple-darwin',
       'x86_64-apple-darwin',
@@ -38,6 +38,22 @@ test('the shipped broker inventory includes every native dependency graph', () =
       'x86_64-unknown-linux-gnu',
     ],
   );
+  assert.equal(
+    brokerRoots.find(({ target }) => target === 'x86_64-unknown-linux-gnu')?.features,
+    'linux-tray',
+    'the shipped Linux broker enables the feature that pulls in ksni and zbus',
+  );
+});
+
+test('the shipped Linux broker feature graph contains KSNI', () => {
+  const manifest = path.resolve('services/device-broker/Cargo.toml');
+  const metadata = JSON.parse(execFileSync('cargo', [
+    'metadata', '--format-version', '1', '--locked', '--manifest-path', manifest,
+    '--filter-platform', 'x86_64-unknown-linux-gnu', '--features', 'linux-tray',
+  ], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }));
+  const shipped = shippedCargoPackages(metadata, manifest);
+  assert.ok(shipped.has('ksni@0.3.7'), 'linux-tray must include the broker’s shipped ksni dependency');
+  assert.ok(shipped.has('crossbeam-utils@0.8.23'), 'the Linux tray feature graph must include KSNI’s locked crossbeam-utils dependency');
 });
 
 test('the shipped desktop inventory enables the resident host for every platform', () => {
