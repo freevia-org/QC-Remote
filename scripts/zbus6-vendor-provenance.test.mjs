@@ -100,11 +100,11 @@ test('zbus 6 runtime and Linux session-bus regressions stay in the shipped locke
   const appManifest = readFileSync(appManifestPath, 'utf8');
   assert.match(appManifest, /^ksni = \{ path = "vendor\/ksni-0\.3\.7" \}$/m);
   assert.match(appManifest, /^tauri-plugin-single-instance = \{ path = "vendor\/tauri-plugin-single-instance-2\.5\.5" \}$/m);
-  assert.match(appManifest, /\[target\.'cfg\(target_os = "linux"\)'\.dev-dependencies\][\s\S]*?zbus = \{ version = "=6\.5\.0"/);
+  assert.match(appManifest, /\[target\.'cfg\(target_os = "linux"\)'\.dev-dependencies\][\s\S]*?zbus = \{ version = "=6\.6\.0"/);
   assert.match(appManifest, /tauri = \{ version = "2", default-features = false, features = \["test"\] \}/);
 
   const brokerManifest = readFileSync(path.join(root, 'services/device-broker/Cargo.toml'), 'utf8');
-  assert.match(brokerManifest, /^zbus = \{ version = "=6\.5\.0".*"proxy"\]/m);
+  assert.match(brokerManifest, /^zbus = \{ version = "=6\.6\.0".*"proxy"\]/m);
   const workspaceManifest = readFileSync(path.join(root, 'Cargo.toml'), 'utf8');
   assert.match(workspaceManifest, /^ksni = \{ path = "apps\/windows\/src-tauri\/vendor\/ksni-0\.3\.7" \}$/m);
   const broker = readFileSync(path.join(root, 'services/device-broker/src/tray/linux.rs'), 'utf8');
@@ -122,12 +122,12 @@ test('zbus 6 runtime and Linux session-bus regressions stay in the shipped locke
   assert.match(pluginLinux, /\.call_method\(/);
 
   const lock = readFileSync(path.join(root, 'apps/windows/src-tauri/Cargo.lock'), 'utf8');
-  assert.match(lock, /name = "zbus"\nversion = "6\.5\.0"/);
+  assert.match(lock, /name = "zbus"\nversion = "6\.6\.0"/);
   for (const removed of ['zbus_names', 'zvariant', 'zvariant_derive']) {
     assert.doesNotMatch(lock, new RegExp(`name = "${removed}"`), `${removed} must not remain as a standalone package`);
   }
   const workspaceLock = readFileSync(path.join(root, 'Cargo.lock'), 'utf8');
-  assert.match(workspaceLock, /name = "zbus"\nversion = "6\.5\.0"/);
+  assert.match(workspaceLock, /name = "zbus"\nversion = "6\.6\.0"/);
   assert.doesNotMatch(workspaceLock, /name = "zbus"\nversion = "5\./, 'the broker workspace must not resolve a zbus 5 runtime');
 
   const linuxTests = ['dbus_errors.rs', 'instance_lock.rs'];

@@ -82,6 +82,17 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "async-channel",
+      "version": "2.5.0",
+      "license": "Apache-2.0 OR MIT",
+      "sourceUrl": "https://github.com/smol-rs/async-channel",
+      "licenseTextHashes": [
+        "30fefc3a7d6a0041541858293bcbea2dde4caa4c0a5802f996a7f7e8c0085652",
+        "954f335b8baf5e1a5748b3a1bf6eeb2ec0b28ae19813f02063d64be005765a76"
+      ]
+    },
+    {
+      "ecosystem": "cargo",
       "name": "async-executor",
       "version": "1.14.0",
       "license": "Apache-2.0 OR MIT",
@@ -138,7 +149,7 @@
     {
       "ecosystem": "cargo",
       "name": "atk-sys",
-      "version": "0.18.2",
+      "version": "0.19.0",
       "license": "MIT",
       "sourceUrl": "https://github.com/gtk-rs/gtk3-rs",
       "licenseTextHashes": [
@@ -148,7 +159,7 @@
     {
       "ecosystem": "cargo",
       "name": "atk",
-      "version": "0.18.2",
+      "version": "0.19.0",
       "license": "MIT",
       "sourceUrl": "https://github.com/gtk-rs/gtk3-rs",
       "licenseTextHashes": [
@@ -286,7 +297,7 @@
     {
       "ecosystem": "cargo",
       "name": "bit-set",
-      "version": "0.8.0",
+      "version": "0.11.1",
       "license": "Apache-2.0 OR MIT",
       "sourceUrl": "https://github.com/contain-rs/bit-set",
       "licenseTextHashes": [
@@ -297,7 +308,7 @@
     {
       "ecosystem": "cargo",
       "name": "bit-vec",
-      "version": "0.8.0",
+      "version": "0.10.2",
       "license": "Apache-2.0 OR MIT",
       "sourceUrl": "https://github.com/contain-rs/bit-vec",
       "licenseTextHashes": [
@@ -418,7 +429,7 @@
     {
       "ecosystem": "cargo",
       "name": "cairo-rs",
-      "version": "0.18.5",
+      "version": "0.22.11",
       "license": "MIT",
       "sourceUrl": "https://github.com/gtk-rs/gtk-rs-core",
       "licenseTextHashes": [
@@ -429,7 +440,7 @@
     {
       "ecosystem": "cargo",
       "name": "cairo-sys-rs",
-      "version": "0.18.2",
+      "version": "0.22.9",
       "license": "MIT",
       "sourceUrl": "https://github.com/gtk-rs/gtk-rs-core",
       "licenseTextHashes": [
@@ -450,7 +461,7 @@
     {
       "ecosystem": "cargo",
       "name": "cargo_metadata",
-      "version": "0.19.2",
+      "version": "0.23.1",
       "license": "MIT",
       "sourceUrl": "https://github.com/oli-obk/cargo_metadata",
       "licenseTextHashes": [
@@ -470,7 +481,7 @@
     {
       "ecosystem": "cargo",
       "name": "cargo-platform",
-      "version": "0.1.9",
+      "version": "0.3.3",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/rust-lang/cargo",
       "licenseTextHashes": [
@@ -533,7 +544,7 @@
     {
       "ecosystem": "cargo",
       "name": "cfg-expr",
-      "version": "0.15.8",
+      "version": "0.20.11",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/EmbarkStudios/cfg-expr",
       "licenseTextHashes": [
@@ -864,10 +875,10 @@
     {
       "ecosystem": "cargo",
       "name": "cssparser",
-      "version": "0.37.0",
+      "version": "0.38.0",
       "license": "MPL-2.0",
       "sourceUrl": "https://github.com/servo/rust-cssparser",
-      "sourceArchiveUrl": "https://crates.io/api/v1/crates/cssparser/0.37.0/download",
+      "sourceArchiveUrl": "https://crates.io/api/v1/crates/cssparser/0.38.0/download",
       "licenseTextHashes": [
         "c76f740d1521b9bed9ca7a04ad526c310493c62621b1341d623b431736533b30"
       ]
@@ -1183,7 +1194,7 @@
     {
       "ecosystem": "cargo",
       "name": "dom_query",
-      "version": "0.28.0",
+      "version": "0.30.0",
       "license": "MIT",
       "sourceUrl": "https://github.com/niklak/dom_query",
       "licenseTextHashes": [
@@ -1665,7 +1676,7 @@
     {
       "ecosystem": "cargo",
       "name": "gdk-pixbuf-sys",
-      "version": "0.18.0",
+      "version": "0.22.9",
       "license": "MIT",
       "sourceUrl": "https://github.com/gtk-rs/gtk-rs-core",
       "licenseTextHashes": [
@@ -1675,7 +1686,7 @@
     {
       "ecosystem": "cargo",
       "name": "gdk-pixbuf",
-      "version": "0.18.5",
+      "version": "0.22.11",
       "license": "MIT",
       "sourceUrl": "https://github.com/gtk-rs/gtk-rs-core",
       "licenseTextHashes": [
@@ -1686,7 +1697,7 @@
     {
       "ecosystem": "cargo",
       "name": "gdk-sys",
-      "version": "0.18.2",
+      "version": "0.19.0",
       "license": "MIT",
       "sourceUrl": "https://github.com/gtk-rs/gtk3-rs",
       "licenseTextHashes": [
@@ -1696,7 +1707,7 @@
     {
       "ecosystem": "cargo",
       "name": "gdk",
-      "version": "0.18.2",
+      "version": "0.19.0",
       "license": "MIT",
       "sourceUrl": "https://github.com/gtk-rs/gtk3-rs",
       "licenseTextHashes": [
@@ -1707,7 +1718,7 @@
     {
       "ecosystem": "cargo",
       "name": "gdkwayland-sys",
-      "version": "0.18.2",
+      "version": "0.19.0",
       "license": "MIT",
       "sourceUrl": "https://github.com/gtk-rs/gtk3-rs",
       "licenseTextHashes": [
@@ -1760,7 +1771,7 @@
     {
       "ecosystem": "cargo",
       "name": "gio-sys",
-      "version": "0.18.1",
+      "version": "0.22.11",
       "license": "MIT",
       "sourceUrl": "https://github.com/gtk-rs/gtk-rs-core",
       "licenseTextHashes": [
@@ -1770,7 +1781,7 @@
     {
       "ecosystem": "cargo",
       "name": "gio",
-      "version": "0.18.4",
+      "version": "0.22.11",
       "license": "MIT",
       "sourceUrl": "https://github.com/gtk-rs/gtk-rs-core",
       "licenseTextHashes": [
@@ -1781,7 +1792,7 @@
     {
       "ecosystem": "cargo",
       "name": "glib-macros",
-      "version": "0.18.5",
+      "version": "0.22.11",
       "license": "MIT",
       "sourceUrl": "https://github.com/gtk-rs/gtk-rs-core",
       "licenseTextHashes": [
@@ -1792,7 +1803,7 @@
     {
       "ecosystem": "cargo",
       "name": "glib-sys",
-      "version": "0.18.1",
+      "version": "0.22.11",
       "license": "MIT",
       "sourceUrl": "https://github.com/gtk-rs/gtk-rs-core",
       "licenseTextHashes": [
@@ -1802,7 +1813,7 @@
     {
       "ecosystem": "cargo",
       "name": "glib",
-      "version": "0.18.5",
+      "version": "0.22.11",
       "license": "MIT",
       "sourceUrl": "https://github.com/gtk-rs/gtk-rs-core",
       "licenseTextHashes": [
@@ -1824,7 +1835,7 @@
     {
       "ecosystem": "cargo",
       "name": "gobject-sys",
-      "version": "0.18.0",
+      "version": "0.22.9",
       "license": "MIT",
       "sourceUrl": "https://github.com/gtk-rs/gtk-rs-core",
       "licenseTextHashes": [
@@ -1834,7 +1845,7 @@
     {
       "ecosystem": "cargo",
       "name": "gtk-sys",
-      "version": "0.18.2",
+      "version": "0.19.0",
       "license": "MIT",
       "sourceUrl": "https://github.com/gtk-rs/gtk3-rs",
       "licenseTextHashes": [
@@ -1844,7 +1855,7 @@
     {
       "ecosystem": "cargo",
       "name": "gtk",
-      "version": "0.18.2",
+      "version": "0.19.0",
       "license": "MIT",
       "sourceUrl": "https://github.com/gtk-rs/gtk3-rs",
       "licenseTextHashes": [
@@ -1855,7 +1866,7 @@
     {
       "ecosystem": "cargo",
       "name": "gtk3-macros",
-      "version": "0.18.2",
+      "version": "0.19.0",
       "license": "MIT",
       "sourceUrl": "https://github.com/gtk-rs/gtk3-rs",
       "licenseTextHashes": [
@@ -1909,17 +1920,6 @@
     {
       "ecosystem": "cargo",
       "name": "heck",
-      "version": "0.4.1",
-      "license": "MIT OR Apache-2.0",
-      "sourceUrl": "https://github.com/withoutboats/heck",
-      "licenseTextHashes": [
-        "033a9383ff21d1e4811d98dd2e0081b0ba0d9c9a31d6c7ba9e63e3488479bf29",
-        "954f335b8baf5e1a5748b3a1bf6eeb2ec0b28ae19813f02063d64be005765a76"
-      ]
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "heck",
       "version": "0.5.0",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/withoutboats/heck",
@@ -1952,7 +1952,7 @@
     {
       "ecosystem": "cargo",
       "name": "html5ever",
-      "version": "0.39.0",
+      "version": "0.40.1",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/servo/html5ever",
       "licenseTextHashes": [
@@ -1983,7 +1983,7 @@
     {
       "ecosystem": "cargo",
       "name": "http",
-      "version": "1.5.0",
+      "version": "1.6.0",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/hyperium/http",
       "licenseTextHashes": [
@@ -2291,7 +2291,7 @@
     {
       "ecosystem": "cargo",
       "name": "javascriptcore-rs-sys",
-      "version": "1.1.1",
+      "version": "2.1.0",
       "license": "MIT",
       "sourceUrl": "https://github.com/tauri-apps/javascriptcore-rs",
       "licenseTextHashes": [
@@ -2301,7 +2301,7 @@
     {
       "ecosystem": "cargo",
       "name": "javascriptcore-rs",
-      "version": "1.1.2",
+      "version": "2.1.0",
       "license": "MIT",
       "sourceUrl": "https://github.com/tauri-apps/javascriptcore-rs",
       "licenseTextHashes": [
@@ -2478,7 +2478,7 @@
     {
       "ecosystem": "cargo",
       "name": "json-patch",
-      "version": "4.2.0",
+      "version": "5.0.0",
       "license": "MIT/Apache-2.0",
       "sourceUrl": "https://github.com/idubrov/json-patch",
       "licenseTextHashes": [
@@ -2489,7 +2489,7 @@
     {
       "ecosystem": "cargo",
       "name": "jsonptr",
-      "version": "0.7.1",
+      "version": "0.8.2",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/chanced/jsonptr",
       "licenseTextHashes": [
@@ -2532,9 +2532,9 @@
     {
       "ecosystem": "cargo",
       "name": "libappindicator-sys",
-      "version": "0.9.0",
+      "version": "0.10.0",
       "license": "Apache-2.0 OR MIT",
-      "sourceUrl": "https://crates.io/crates/libappindicator-sys/0.9.0",
+      "sourceUrl": "https://crates.io/crates/libappindicator-sys/0.10.0",
       "licenseTextHashes": [
         "954f335b8baf5e1a5748b3a1bf6eeb2ec0b28ae19813f02063d64be005765a76",
         "d2c4a2667e88ca68ced937efa2768130e147896bcf8d9bcaaa7aeb19124a76ba"
@@ -2543,9 +2543,9 @@
     {
       "ecosystem": "cargo",
       "name": "libappindicator",
-      "version": "0.9.0",
+      "version": "0.10.0",
       "license": "Apache-2.0 OR MIT",
-      "sourceUrl": "https://crates.io/crates/libappindicator/0.9.0",
+      "sourceUrl": "https://crates.io/crates/libappindicator/0.10.0",
       "licenseTextHashes": [
         "954f335b8baf5e1a5748b3a1bf6eeb2ec0b28ae19813f02063d64be005765a76",
         "d2c4a2667e88ca68ced937efa2768130e147896bcf8d9bcaaa7aeb19124a76ba"
@@ -2577,6 +2577,16 @@
       "ecosystem": "cargo",
       "name": "libloading",
       "version": "0.7.4",
+      "license": "ISC",
+      "sourceUrl": "https://github.com/nagisa/rust_libloading/",
+      "licenseTextHashes": [
+        "bbf1ea3140c4d068c74adfcd77c4a8538d51b5027b5cd246896511d2314c12a6"
+      ]
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "libloading",
+      "version": "0.9.1",
       "license": "ISC",
       "sourceUrl": "https://github.com/nagisa/rust_libloading/",
       "licenseTextHashes": [
@@ -2655,7 +2665,7 @@
     {
       "ecosystem": "cargo",
       "name": "markup5ever",
-      "version": "0.39.0",
+      "version": "0.40.0",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/servo/html5ever",
       "licenseTextHashes": [
@@ -2766,7 +2776,7 @@
     {
       "ecosystem": "cargo",
       "name": "muda",
-      "version": "0.20.0",
+      "version": "0.22.2",
       "license": "Apache-2.0 OR MIT",
       "sourceUrl": "https://github.com/tauri-apps/muda",
       "licenseTextHashes": [
@@ -3041,7 +3051,7 @@
     {
       "ecosystem": "cargo",
       "name": "pango-sys",
-      "version": "0.18.0",
+      "version": "0.22.11",
       "license": "MIT",
       "sourceUrl": "https://github.com/gtk-rs/gtk-rs-core",
       "licenseTextHashes": [
@@ -3051,7 +3061,7 @@
     {
       "ecosystem": "cargo",
       "name": "pango",
-      "version": "0.18.3",
+      "version": "0.22.9",
       "license": "MIT",
       "sourceUrl": "https://github.com/gtk-rs/gtk-rs-core",
       "licenseTextHashes": [
@@ -3129,7 +3139,7 @@
     {
       "ecosystem": "cargo",
       "name": "phf_codegen",
-      "version": "0.13.1",
+      "version": "0.14.0",
       "license": "MIT",
       "sourceUrl": "https://github.com/rust-phf/rust-phf",
       "licenseTextHashes": [
@@ -3139,7 +3149,7 @@
     {
       "ecosystem": "cargo",
       "name": "phf_generator",
-      "version": "0.13.1",
+      "version": "0.14.0",
       "license": "MIT",
       "sourceUrl": "https://github.com/rust-phf/rust-phf",
       "licenseTextHashes": [
@@ -3149,7 +3159,7 @@
     {
       "ecosystem": "cargo",
       "name": "phf_macros",
-      "version": "0.13.1",
+      "version": "0.14.0",
       "license": "MIT",
       "sourceUrl": "https://github.com/rust-phf/rust-phf",
       "licenseTextHashes": [
@@ -3159,7 +3169,7 @@
     {
       "ecosystem": "cargo",
       "name": "phf_shared",
-      "version": "0.13.1",
+      "version": "0.14.0",
       "license": "MIT",
       "sourceUrl": "https://github.com/rust-phf/rust-phf",
       "licenseTextHashes": [
@@ -3169,7 +3179,7 @@
     {
       "ecosystem": "cargo",
       "name": "phf",
-      "version": "0.13.1",
+      "version": "0.14.0",
       "license": "MIT",
       "sourceUrl": "https://github.com/rust-phf/rust-phf",
       "licenseTextHashes": [
@@ -3286,45 +3296,12 @@
     {
       "ecosystem": "cargo",
       "name": "proc-macro-crate",
-      "version": "1.3.1",
+      "version": "3.5.0",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/bkchr/proc-macro-crate",
       "licenseTextHashes": [
         "1bc86297d03201537284dc3f7bc105c8ab7b053b3372d96ab935bc54acc7a430",
         "30fefc3a7d6a0041541858293bcbea2dde4caa4c0a5802f996a7f7e8c0085652"
-      ]
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "proc-macro-crate",
-      "version": "2.0.2",
-      "license": "MIT OR Apache-2.0",
-      "sourceUrl": "https://github.com/bkchr/proc-macro-crate",
-      "licenseTextHashes": [
-        "1bc86297d03201537284dc3f7bc105c8ab7b053b3372d96ab935bc54acc7a430",
-        "30fefc3a7d6a0041541858293bcbea2dde4caa4c0a5802f996a7f7e8c0085652"
-      ]
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "proc-macro-error-attr3",
-      "version": "3.1.1",
-      "license": "MIT OR Apache-2.0",
-      "sourceUrl": "https://github.com/gamma0987/proc-macro-error3",
-      "licenseTextHashes": [
-        "2bbedf556bfd75e8bc04dfcd34722c8d688f3ff4b877aaf9759b9f2b05330520",
-        "c7495b7b3a525563d3a3f4003277a9db6ef7fd02ce4a3bd4b8103944c4037a32"
-      ]
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "proc-macro-error3",
-      "version": "3.1.1",
-      "license": "MIT OR Apache-2.0",
-      "sourceUrl": "https://github.com/gamma0987/proc-macro-error3",
-      "licenseTextHashes": [
-        "9414fbd5a01d1c74637bf610a151855d58fe374548a2ccff2e53418484f6cc65",
-        "fbd4b828865bddeb14a224f98e55f40925f4e5f73c1d5b626e0bbf66f09b62a0"
       ]
     },
     {
@@ -3993,10 +3970,10 @@
     {
       "ecosystem": "cargo",
       "name": "selectors",
-      "version": "0.38.0",
+      "version": "0.41.0",
       "license": "MPL-2.0",
       "sourceUrl": "https://github.com/servo/stylo",
-      "sourceArchiveUrl": "https://crates.io/api/v1/crates/selectors/0.38.0/download",
+      "sourceArchiveUrl": "https://crates.io/api/v1/crates/selectors/0.41.0/download",
       "licenseTextHashes": [
         "c76f740d1521b9bed9ca7a04ad526c310493c62621b1341d623b431736533b30"
       ]
@@ -4092,17 +4069,6 @@
     {
       "ecosystem": "cargo",
       "name": "serde_spanned",
-      "version": "0.6.9",
-      "license": "MIT OR Apache-2.0",
-      "sourceUrl": "https://github.com/toml-rs/toml",
-      "licenseTextHashes": [
-        "4498464c2864825d7bb4c83e2ac4e9dbb533d49964fbf218c24f8d44ee4e87a9",
-        "6dc0e068dcf3a5bc8e054205b85b7720e1d49265bbc64bf515d2cf79197df69a"
-      ]
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "serde_spanned",
       "version": "1.1.1",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/toml-rs/toml",
@@ -4191,7 +4157,7 @@
     {
       "ecosystem": "cargo",
       "name": "servo_arc",
-      "version": "0.4.3",
+      "version": "0.5.0",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/servo/stylo",
       "licenseTextHashes": [
@@ -4364,7 +4330,7 @@
     {
       "ecosystem": "cargo",
       "name": "soup3-sys",
-      "version": "0.5.0",
+      "version": "0.9.0",
       "license": "MIT",
       "sourceUrl": "https://gitlab.gnome.org/World/Rust/soup3-rs",
       "licenseTextHashes": [
@@ -4374,7 +4340,7 @@
     {
       "ecosystem": "cargo",
       "name": "soup3",
-      "version": "0.5.0",
+      "version": "0.9.0",
       "license": "MIT",
       "sourceUrl": "https://gitlab.gnome.org/World/Rust/soup3-rs",
       "licenseTextHashes": [
@@ -4419,7 +4385,7 @@
     {
       "ecosystem": "cargo",
       "name": "string_cache_codegen",
-      "version": "0.6.1",
+      "version": "0.11.2",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/servo/string-cache",
       "licenseTextHashes": [
@@ -4430,7 +4396,7 @@
     {
       "ecosystem": "cargo",
       "name": "string_cache",
-      "version": "0.9.0",
+      "version": "0.11.0",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/servo/string-cache",
       "licenseTextHashes": [
@@ -4557,7 +4523,18 @@
     {
       "ecosystem": "cargo",
       "name": "system-deps",
-      "version": "6.2.2",
+      "version": "9.0.1",
+      "license": "MIT OR Apache-2.0",
+      "sourceUrl": "https://github.com/gdesmott/system-deps",
+      "licenseTextHashes": [
+        "30fefc3a7d6a0041541858293bcbea2dde4caa4c0a5802f996a7f7e8c0085652",
+        "954f335b8baf5e1a5748b3a1bf6eeb2ec0b28ae19813f02063d64be005765a76"
+      ]
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "system-deps",
+      "version": "7.0.8",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/gdesmott/system-deps",
       "licenseTextHashes": [
@@ -4568,7 +4545,7 @@
     {
       "ecosystem": "cargo",
       "name": "tao",
-      "version": "0.37.3",
+      "version": "0.38.0",
       "license": "Apache-2.0",
       "sourceUrl": "https://github.com/tauri-apps/tao",
       "licenseTextHashes": [
@@ -4579,7 +4556,7 @@
     {
       "ecosystem": "cargo",
       "name": "target-lexicon",
-      "version": "0.12.16",
+      "version": "0.13.5",
       "license": "Apache-2.0 WITH LLVM-exception",
       "sourceUrl": "https://github.com/bytecodealliance/target-lexicon",
       "licenseTextHashes": [
@@ -4601,7 +4578,7 @@
     {
       "ecosystem": "cargo",
       "name": "tauri-build",
-      "version": "2.7.6",
+      "version": "2.8.0",
       "license": "Apache-2.0 OR MIT",
       "sourceUrl": "https://github.com/tauri-apps/tauri",
       "licenseTextHashes": [
@@ -4612,7 +4589,7 @@
     {
       "ecosystem": "cargo",
       "name": "tauri-codegen",
-      "version": "2.7.6",
+      "version": "2.8.0",
       "license": "Apache-2.0 OR MIT",
       "sourceUrl": "https://github.com/tauri-apps/tauri",
       "licenseTextHashes": [
@@ -4623,7 +4600,7 @@
     {
       "ecosystem": "cargo",
       "name": "tauri-macros",
-      "version": "2.7.6",
+      "version": "2.8.0",
       "license": "Apache-2.0 OR MIT",
       "sourceUrl": "https://github.com/tauri-apps/tauri",
       "licenseTextHashes": [
@@ -4634,7 +4611,7 @@
     {
       "ecosystem": "cargo",
       "name": "tauri-runtime-wry",
-      "version": "2.12.5",
+      "version": "2.13.0",
       "license": "Apache-2.0 OR MIT",
       "sourceUrl": "https://github.com/tauri-apps/tauri",
       "licenseTextHashes": [
@@ -4645,7 +4622,7 @@
     {
       "ecosystem": "cargo",
       "name": "tauri-runtime",
-      "version": "2.12.4",
+      "version": "2.13.0",
       "license": "Apache-2.0 OR MIT",
       "sourceUrl": "https://github.com/tauri-apps/tauri",
       "licenseTextHashes": [
@@ -4656,7 +4633,7 @@
     {
       "ecosystem": "cargo",
       "name": "tauri-utils",
-      "version": "2.10.4",
+      "version": "2.11.0",
       "license": "Apache-2.0 OR MIT",
       "sourceUrl": "https://github.com/tauri-apps/tauri",
       "licenseTextHashes": [
@@ -4667,7 +4644,7 @@
     {
       "ecosystem": "cargo",
       "name": "tauri-winres",
-      "version": "0.3.6",
+      "version": "0.3.7",
       "license": "MIT",
       "sourceUrl": "https://github.com/tauri-apps/winres",
       "licenseTextHashes": [
@@ -4677,7 +4654,7 @@
     {
       "ecosystem": "cargo",
       "name": "tauri",
-      "version": "2.12.7",
+      "version": "2.13.0",
       "license": "Apache-2.0 OR MIT",
       "sourceUrl": "https://github.com/tauri-apps/tauri",
       "licenseTextHashes": [
@@ -4937,40 +4914,7 @@
     {
       "ecosystem": "cargo",
       "name": "toml_datetime",
-      "version": "0.6.3",
-      "license": "MIT OR Apache-2.0",
-      "sourceUrl": "https://github.com/toml-rs/toml",
-      "licenseTextHashes": [
-        "84e1bbfebd74e4196cfa0ea5cf58e677aa24b47c6661adbb19fb07920d089d1d",
-        "954f335b8baf5e1a5748b3a1bf6eeb2ec0b28ae19813f02063d64be005765a76"
-      ]
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "toml_datetime",
       "version": "1.1.1+spec-1.1.0",
-      "license": "MIT OR Apache-2.0",
-      "sourceUrl": "https://github.com/toml-rs/toml",
-      "licenseTextHashes": [
-        "4498464c2864825d7bb4c83e2ac4e9dbb533d49964fbf218c24f8d44ee4e87a9",
-        "6dc0e068dcf3a5bc8e054205b85b7720e1d49265bbc64bf515d2cf79197df69a"
-      ]
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "toml_edit",
-      "version": "0.19.15",
-      "license": "MIT OR Apache-2.0",
-      "sourceUrl": "https://github.com/toml-rs/toml",
-      "licenseTextHashes": [
-        "4498464c2864825d7bb4c83e2ac4e9dbb533d49964fbf218c24f8d44ee4e87a9",
-        "6dc0e068dcf3a5bc8e054205b85b7720e1d49265bbc64bf515d2cf79197df69a"
-      ]
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "toml_edit",
-      "version": "0.20.2",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/toml-rs/toml",
       "licenseTextHashes": [
@@ -5004,17 +4948,6 @@
       "ecosystem": "cargo",
       "name": "toml_writer",
       "version": "1.1.2+spec-1.1.0",
-      "license": "MIT OR Apache-2.0",
-      "sourceUrl": "https://github.com/toml-rs/toml",
-      "licenseTextHashes": [
-        "4498464c2864825d7bb4c83e2ac4e9dbb533d49964fbf218c24f8d44ee4e87a9",
-        "6dc0e068dcf3a5bc8e054205b85b7720e1d49265bbc64bf515d2cf79197df69a"
-      ]
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "toml",
-      "version": "0.8.2",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/toml-rs/toml",
       "licenseTextHashes": [
@@ -5106,7 +5039,7 @@
     {
       "ecosystem": "cargo",
       "name": "tray-icon",
-      "version": "0.25.1",
+      "version": "0.27.0",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/tauri-apps/tray-icon",
       "licenseTextHashes": [
@@ -5408,7 +5341,7 @@
     {
       "ecosystem": "cargo",
       "name": "web_atoms",
-      "version": "0.2.6",
+      "version": "0.3.0",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/servo/html5ever",
       "licenseTextHashes": [
@@ -5441,7 +5374,7 @@
     {
       "ecosystem": "cargo",
       "name": "webkit2gtk-sys",
-      "version": "2.0.2",
+      "version": "3.1.0",
       "license": "MIT",
       "sourceUrl": "https://github.com/tauri-apps/webkit2gtk-rs",
       "licenseTextHashes": [
@@ -5451,7 +5384,7 @@
     {
       "ecosystem": "cargo",
       "name": "webkit2gtk",
-      "version": "2.0.2",
+      "version": "3.1.0",
       "license": "MIT",
       "sourceUrl": "https://github.com/tauri-apps/webkit2gtk-rs",
       "licenseTextHashes": [
@@ -5765,16 +5698,6 @@
     {
       "ecosystem": "cargo",
       "name": "winnow",
-      "version": "0.5.40",
-      "license": "MIT",
-      "sourceUrl": "https://github.com/winnow-rs/winnow",
-      "licenseTextHashes": [
-        "8793aa4141de4b16b6fdd5f7eb3d30e78ccd6fcb13292202f11a9050c0da7f5d"
-      ]
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "winnow",
       "version": "1.0.4",
       "license": "MIT",
       "sourceUrl": "https://github.com/winnow-rs/winnow",
@@ -5805,7 +5728,7 @@
     {
       "ecosystem": "cargo",
       "name": "wry",
-      "version": "0.57.3",
+      "version": "0.58.2",
       "license": "Apache-2.0 OR MIT",
       "sourceUrl": "https://github.com/tauri-apps/wry",
       "licenseTextHashes": [
@@ -7899,12 +7822,11 @@
     {
       "ecosystem": "npm",
       "name": "@tauri-apps/api",
-      "version": "2.12.4",
+      "version": "2.13.0",
       "license": "Apache-2.0 OR MIT",
       "sourceUrl": "https://github.com/tauri-apps/tauri",
       "licenseTextHashes": [
         "4bf96504d6e83ce5c6fc7167f1795d9ceaa68e70ab86bc5d08ab93184262bbbe",
-        "7c667b0cf9860e6a1e3f221a84c0162f35268665acf88dce521ed665ed1e7b93",
         "89ff9689dcf9dd53968785d05a26f7898bb169dbfcada8d032b3e68cf0d55607"
       ]
     },
@@ -8267,7 +8189,6 @@
         "LICENSE-MIT"
       ],
       "components": [
-        "cargo:heck@0.4.1",
         "cargo:heck@0.5.0",
         "cargo:unicode-normalization@0.1.26",
         "cargo:unicode-segmentation@1.13.3"
@@ -8279,7 +8200,7 @@
         "LICENSE-MIT"
       ],
       "components": [
-        "cargo:jsonptr@0.7.1"
+        "cargo:jsonptr@0.8.2"
       ]
     },
     {
@@ -8508,7 +8429,7 @@
         "LICENSE-MIT"
       ],
       "components": [
-        "cargo:json-patch@4.2.0"
+        "cargo:json-patch@5.0.0"
       ]
     },
     {
@@ -8608,9 +8529,8 @@
       ],
       "components": [
         "cargo:adler2@2.0.1",
-        "cargo:cargo-platform@0.1.9",
-        "cargo:proc-macro-crate@1.3.1",
-        "cargo:proc-macro-crate@2.0.2"
+        "cargo:cargo-platform@0.3.3",
+        "cargo:proc-macro-crate@3.5.0"
       ]
     },
     {
@@ -8679,26 +8599,26 @@
         "LICENSE"
       ],
       "components": [
-        "cargo:atk-sys@0.18.2",
-        "cargo:atk@0.18.2",
-        "cargo:cairo-rs@0.18.5",
-        "cargo:cairo-sys-rs@0.18.2",
-        "cargo:gdk-pixbuf-sys@0.18.0",
-        "cargo:gdk-pixbuf@0.18.5",
-        "cargo:gdk-sys@0.18.2",
-        "cargo:gdk@0.18.2",
-        "cargo:gdkwayland-sys@0.18.2",
-        "cargo:gio-sys@0.18.1",
-        "cargo:gio@0.18.4",
-        "cargo:glib-macros@0.18.5",
-        "cargo:glib-sys@0.18.1",
-        "cargo:glib@0.18.5",
-        "cargo:gobject-sys@0.18.0",
-        "cargo:gtk-sys@0.18.2",
-        "cargo:gtk3-macros@0.18.2",
-        "cargo:gtk@0.18.2",
-        "cargo:pango-sys@0.18.0",
-        "cargo:pango@0.18.3"
+        "cargo:atk-sys@0.19.0",
+        "cargo:atk@0.19.0",
+        "cargo:cairo-rs@0.22.11",
+        "cargo:cairo-sys-rs@0.22.9",
+        "cargo:gdk-pixbuf-sys@0.22.9",
+        "cargo:gdk-pixbuf@0.22.11",
+        "cargo:gdk-sys@0.19.0",
+        "cargo:gdk@0.19.0",
+        "cargo:gdkwayland-sys@0.19.0",
+        "cargo:gio-sys@0.22.11",
+        "cargo:gio@0.22.11",
+        "cargo:glib-macros@0.22.11",
+        "cargo:glib-sys@0.22.11",
+        "cargo:glib@0.22.11",
+        "cargo:gobject-sys@0.22.9",
+        "cargo:gtk-sys@0.19.0",
+        "cargo:gtk3-macros@0.19.0",
+        "cargo:gtk@0.19.0",
+        "cargo:pango-sys@0.22.11",
+        "cargo:pango@0.22.9"
       ]
     },
     {
@@ -8753,7 +8673,7 @@
         "LICENSE.spdx"
       ],
       "components": [
-        "cargo:wry@0.57.3"
+        "cargo:wry@0.58.2"
       ]
     },
     {
@@ -8945,7 +8865,7 @@
         "LICENSE.spdx"
       ],
       "components": [
-        "cargo:tao@0.37.3"
+        "cargo:tao@0.38.0"
       ]
     },
     {
@@ -8991,16 +8911,7 @@
         "LICENSE"
       ],
       "components": [
-        "cargo:webkit2gtk@2.0.2"
-      ]
-    },
-    {
-      "sha256": "2bbedf556bfd75e8bc04dfcd34722c8d688f3ff4b877aaf9759b9f2b05330520",
-      "names": [
-        "LICENSE-APACHE"
-      ],
-      "components": [
-        "cargo:proc-macro-error-attr3@3.1.1"
+        "cargo:webkit2gtk@3.1.0"
       ]
     },
     {
@@ -9018,7 +8929,7 @@
         "LICENSE"
       ],
       "components": [
-        "cargo:webkit2gtk-sys@2.0.2"
+        "cargo:webkit2gtk-sys@3.1.0"
       ]
     },
     {
@@ -9031,7 +8942,7 @@
         "cargo:linux-raw-sys@0.12.1",
         "cargo:rustix@1.1.5",
         "cargo:rustix@1.1.6",
-        "cargo:target-lexicon@0.12.16"
+        "cargo:target-lexicon@0.13.5"
       ]
     },
     {
@@ -9079,6 +8990,7 @@
       "components": [
         "cargo:adler2@2.0.1",
         "cargo:anyhow@1.0.104",
+        "cargo:async-channel@2.5.0",
         "cargo:async-executor@1.14.0",
         "cargo:async-io@2.6.0",
         "cargo:async-lock@3.4.2",
@@ -9086,8 +8998,8 @@
         "cargo:async-trait@0.1.92",
         "cargo:atomic-waker@1.1.2",
         "cargo:camino@1.2.5",
-        "cargo:cargo-platform@0.1.9",
-        "cargo:cargo_metadata@0.19.2",
+        "cargo:cargo-platform@0.3.3",
+        "cargo:cargo_metadata@0.23.1",
         "cargo:concurrent-queue@2.5.0",
         "cargo:displaydoc@0.2.7",
         "cargo:dtoa@1.0.11",
@@ -9107,8 +9019,7 @@
         "cargo:pin-project-lite@0.2.17",
         "cargo:polling@3.11.0",
         "cargo:prettyplease@0.3.0",
-        "cargo:proc-macro-crate@1.3.1",
-        "cargo:proc-macro-crate@2.0.2",
+        "cargo:proc-macro-crate@3.5.0",
         "cargo:proc-macro2@1.0.107",
         "cargo:quote@1.0.47",
         "cargo:ref-cast-impl@1.0.27",
@@ -9127,12 +9038,13 @@
         "cargo:serde_json@1.0.154",
         "cargo:serde_path_to_error@0.1.20",
         "cargo:serde_repr@0.1.21",
-        "cargo:servo_arc@0.4.3",
+        "cargo:servo_arc@0.5.0",
         "cargo:simd_cesu8@1.2.0",
         "cargo:syn@2.0.119",
         "cargo:syn@3.0.4",
         "cargo:syn@3.0.6",
-        "cargo:system-deps@6.2.2",
+        "cargo:system-deps@7.0.8",
+        "cargo:system-deps@9.0.1",
         "cargo:thiserror-impl@1.0.69",
         "cargo:thiserror-impl@2.0.20",
         "cargo:thiserror-impl@2.0.21",
@@ -9216,9 +9128,9 @@
         "LICENSE-MIT"
       ],
       "components": [
-        "cargo:html5ever@0.39.0",
-        "cargo:markup5ever@0.39.0",
-        "cargo:web_atoms@0.2.6"
+        "cargo:html5ever@0.40.1",
+        "cargo:markup5ever@0.40.0",
+        "cargo:web_atoms@0.3.0"
       ]
     },
     {
@@ -9302,8 +9214,8 @@
         "cargo:core-foundation@0.9.4",
         "cargo:core-graphics-types@0.2.0",
         "cargo:core-graphics@0.25.0",
-        "cargo:string_cache@0.9.0",
-        "cargo:string_cache_codegen@0.6.1"
+        "cargo:string_cache@0.11.0",
+        "cargo:string_cache_codegen@0.11.2"
       ]
     },
     {
@@ -9341,16 +9253,16 @@
         "COPYRIGHT"
       ],
       "components": [
-        "cargo:atk@0.18.2",
-        "cargo:cairo-rs@0.18.5",
-        "cargo:gdk-pixbuf@0.18.5",
-        "cargo:gdk@0.18.2",
-        "cargo:gio@0.18.4",
-        "cargo:glib-macros@0.18.5",
-        "cargo:glib@0.18.5",
-        "cargo:gtk3-macros@0.18.2",
-        "cargo:gtk@0.18.2",
-        "cargo:pango@0.18.3"
+        "cargo:atk@0.19.0",
+        "cargo:cairo-rs@0.22.11",
+        "cargo:gdk-pixbuf@0.22.11",
+        "cargo:gdk@0.19.0",
+        "cargo:gio@0.22.11",
+        "cargo:glib-macros@0.22.11",
+        "cargo:glib@0.22.11",
+        "cargo:gtk3-macros@0.19.0",
+        "cargo:gtk@0.19.0",
+        "cargo:pango@0.22.9"
       ]
     },
     {
@@ -9386,13 +9298,9 @@
         "LICENSE-MIT"
       ],
       "components": [
-        "cargo:serde_spanned@0.6.9",
         "cargo:serde_spanned@1.1.1",
-        "cargo:toml@0.8.2",
         "cargo:toml@1.1.4+spec-1.1.0",
         "cargo:toml_datetime@1.1.1+spec-1.1.0",
-        "cargo:toml_edit@0.19.15",
-        "cargo:toml_edit@0.20.2",
         "cargo:toml_edit@0.25.15+spec-1.1.0",
         "cargo:toml_parser@1.1.3+spec-1.1.0",
         "cargo:toml_writer@1.1.2+spec-1.1.0"
@@ -9404,9 +9312,9 @@
         "LICENSE"
       ],
       "components": [
-        "cargo:javascriptcore-rs-sys@1.1.1",
-        "cargo:soup3-sys@0.5.0",
-        "cargo:soup3@0.5.0"
+        "cargo:javascriptcore-rs-sys@2.1.0",
+        "cargo:soup3-sys@0.9.0",
+        "cargo:soup3@0.9.0"
       ]
     },
     {
@@ -9511,13 +9419,13 @@
         "cargo:raw-window-handle@0.6.2",
         "cargo:simdutf8@0.1.5",
         "cargo:sync_wrapper@1.0.2",
-        "cargo:tauri-build@2.7.6",
-        "cargo:tauri-codegen@2.7.6",
-        "cargo:tauri-macros@2.7.6",
-        "cargo:tauri-runtime-wry@2.12.5",
-        "cargo:tauri-runtime@2.12.4",
-        "cargo:tauri-utils@2.10.4",
-        "cargo:tauri@2.12.7",
+        "cargo:tauri-build@2.8.0",
+        "cargo:tauri-codegen@2.8.0",
+        "cargo:tauri-macros@2.8.0",
+        "cargo:tauri-runtime-wry@2.13.0",
+        "cargo:tauri-runtime@2.13.0",
+        "cargo:tauri-utils@2.11.0",
+        "cargo:tauri@2.13.0",
         "cargo:time-core@0.1.9",
         "cargo:time-macros@0.2.32",
         "cargo:time@0.3.55",
@@ -9529,7 +9437,7 @@
         "gradle:androidx.core:core@1.17.0",
         "gradle:androidx.profileinstaller:profileinstaller@1.4.0",
         "gradle:androidx.webkit:webkit@1.14.0",
-        "npm:@tauri-apps/api@2.12.4"
+        "npm:@tauri-apps/api@2.13.0"
       ]
     },
     {
@@ -9538,8 +9446,8 @@
         "LICENSE-MIT"
       ],
       "components": [
-        "cargo:bit-set@0.8.0",
-        "cargo:bit-vec@0.8.0"
+        "cargo:bit-set@0.11.1",
+        "cargo:bit-vec@0.10.2"
       ]
     },
     {
@@ -9692,7 +9600,7 @@
         "LICENSE-APACHE"
       ],
       "components": [
-        "cargo:jsonptr@0.7.1"
+        "cargo:jsonptr@0.8.2"
       ]
     },
     {
@@ -9841,7 +9749,7 @@
         "LICENSE.spdx"
       ],
       "components": [
-        "cargo:tray-icon@0.25.1"
+        "cargo:tray-icon@0.27.0"
       ]
     },
     {
@@ -9850,7 +9758,7 @@
         "LICENSE-MIT"
       ],
       "components": [
-        "cargo:cfg-expr@0.15.8"
+        "cargo:cfg-expr@0.20.11"
       ]
     },
     {
@@ -9883,15 +9791,11 @@
         "cargo:jni-sys-macros@0.4.1",
         "cargo:jni-sys@0.3.1",
         "cargo:jni-sys@0.4.1",
-        "cargo:json-patch@4.2.0",
-        "cargo:serde_spanned@0.6.9",
+        "cargo:json-patch@5.0.0",
         "cargo:serde_spanned@1.1.1",
-        "cargo:tao@0.37.3",
-        "cargo:toml@0.8.2",
+        "cargo:tao@0.38.0",
         "cargo:toml@1.1.4+spec-1.1.0",
         "cargo:toml_datetime@1.1.1+spec-1.1.0",
-        "cargo:toml_edit@0.19.15",
-        "cargo:toml_edit@0.20.2",
         "cargo:toml_edit@0.25.15+spec-1.1.0",
         "cargo:toml_parser@1.1.3+spec-1.1.0",
         "cargo:toml_writer@1.1.2+spec-1.1.0",
@@ -9971,7 +9875,7 @@
         "LICENSE"
       ],
       "components": [
-        "cargo:dom_query@0.28.0"
+        "cargo:dom_query@0.30.0"
       ]
     },
     {
@@ -10108,15 +10012,6 @@
       ]
     },
     {
-      "sha256": "7c667b0cf9860e6a1e3f221a84c0162f35268665acf88dce521ed665ed1e7b93",
-      "names": [
-        "LICENSE.spdx"
-      ],
-      "components": [
-        "npm:@tauri-apps/api@2.12.4"
-      ]
-    },
-    {
       "sha256": "7dc2f64024477c92b147ae4a93bbcef90031b33ba0de6a84bd570d59e6c0688b",
       "names": [
         "LICENSE-MIT"
@@ -10135,9 +10030,9 @@
         "https://github.com/knurling-rs/defmt/blob/4a8cdb44891ed57b8ff5a023b6bec7137c48708f/LICENSE-APACHE (SHA-256 7e1b38c60796dd9949d6f26bd124e353a4a709b70e90810e2608f30195454da0)"
       ],
       "components": [
-        "cargo:bit-set@0.8.0",
-        "cargo:bit-vec@0.8.0",
-        "cargo:cfg-expr@0.15.8",
+        "cargo:bit-set@0.11.1",
+        "cargo:bit-vec@0.10.2",
+        "cargo:cfg-expr@0.20.11",
         "cargo:defmt-macros@1.1.1",
         "cargo:defmt-parser@1.0.0",
         "cargo:defmt@1.1.1",
@@ -10256,8 +10151,7 @@
         "cargo:openssl-probe@0.2.1",
         "cargo:pkg-config@0.3.34",
         "cargo:scoped-tls@1.0.1",
-        "cargo:socket2@0.6.5",
-        "cargo:toml_datetime@0.6.3"
+        "cargo:socket2@0.6.5"
       ]
     },
     {
@@ -10275,8 +10169,8 @@
         "LICENSE-MIT"
       ],
       "components": [
-        "cargo:muda@0.20.0",
-        "cargo:tray-icon@0.25.1"
+        "cargo:muda@0.22.2",
+        "cargo:tray-icon@0.27.0"
       ]
     },
     {
@@ -10334,7 +10228,7 @@
         "LICENSE-MIT"
       ],
       "components": [
-        "cargo:wry@0.57.3"
+        "cargo:wry@0.58.2"
       ]
     },
     {
@@ -10343,7 +10237,6 @@
         "LICENSE-MIT"
       ],
       "components": [
-        "cargo:winnow@0.5.40",
         "cargo:winnow@1.0.4"
       ]
     },
@@ -10371,7 +10264,7 @@
         "LICENSE-APACHE"
       ],
       "components": [
-        "cargo:http@1.5.0"
+        "cargo:http@1.6.0"
       ]
     },
     {
@@ -10389,14 +10282,14 @@
         "LICENSE-MIT"
       ],
       "components": [
-        "cargo:tauri-build@2.7.6",
-        "cargo:tauri-codegen@2.7.6",
-        "cargo:tauri-macros@2.7.6",
-        "cargo:tauri-runtime-wry@2.12.5",
-        "cargo:tauri-runtime@2.12.4",
-        "cargo:tauri-utils@2.10.4",
-        "cargo:tauri@2.12.7",
-        "npm:@tauri-apps/api@2.12.4"
+        "cargo:tauri-build@2.8.0",
+        "cargo:tauri-codegen@2.8.0",
+        "cargo:tauri-macros@2.8.0",
+        "cargo:tauri-runtime-wry@2.13.0",
+        "cargo:tauri-runtime@2.13.0",
+        "cargo:tauri-utils@2.11.0",
+        "cargo:tauri@2.13.0",
+        "npm:@tauri-apps/api@2.13.0"
       ]
     },
     {
@@ -10405,7 +10298,7 @@
         "LICENSE"
       ],
       "components": [
-        "cargo:javascriptcore-rs@1.1.2"
+        "cargo:javascriptcore-rs@2.1.0"
       ]
     },
     {
@@ -10467,15 +10360,6 @@
       ]
     },
     {
-      "sha256": "9414fbd5a01d1c74637bf610a151855d58fe374548a2ccff2e53418484f6cc65",
-      "names": [
-        "LICENSE-MIT"
-      ],
-      "components": [
-        "cargo:proc-macro-error3@3.1.1"
-      ]
-    },
-    {
       "sha256": "943f36fd309fb5ea67a82f577433f4ed3bc877e5b00f9b874e2f8b7f72bf0bdc",
       "names": [
         "LICENSE-ZLIB",
@@ -10505,6 +10389,7 @@
       ],
       "components": [
         "cargo:arc-swap@1.9.3",
+        "cargo:async-channel@2.5.0",
         "cargo:async-executor@1.14.0",
         "cargo:async-io@2.6.0",
         "cargo:async-lock@3.4.2",
@@ -10554,9 +10439,8 @@
         "cargo:hashbrown@0.12.3",
         "cargo:hashbrown@0.15.5",
         "cargo:hashbrown@0.17.1",
-        "cargo:heck@0.4.1",
         "cargo:heck@0.5.0",
-        "cargo:html5ever@0.39.0",
+        "cargo:html5ever@0.40.1",
         "cargo:httparse@1.10.1",
         "cargo:hyper-rustls@0.27.10",
         "cargo:idna@1.1.0",
@@ -10568,14 +10452,14 @@
         "cargo:jni@0.21.1",
         "cargo:jobserver@0.1.35",
         "cargo:keyboard-types@0.8.3",
-        "cargo:libappindicator-sys@0.9.0",
-        "cargo:libappindicator@0.9.0",
+        "cargo:libappindicator-sys@0.10.0",
+        "cargo:libappindicator@0.10.0",
         "cargo:linux-raw-sys@0.12.1",
         "cargo:lock_api@0.4.14",
         "cargo:log@0.4.34",
-        "cargo:markup5ever@0.39.0",
+        "cargo:markup5ever@0.40.0",
         "cargo:mime@0.3.17",
-        "cargo:muda@0.20.0",
+        "cargo:muda@0.22.2",
         "cargo:multimap@0.10.1",
         "cargo:num-traits@0.2.19",
         "cargo:once_cell@1.21.4",
@@ -10608,7 +10492,7 @@
         "cargo:security-framework@3.7.0",
         "cargo:serde_with@3.22.0",
         "cargo:serde_with_macros@3.22.0",
-        "cargo:servo_arc@0.4.3",
+        "cargo:servo_arc@0.5.0",
         "cargo:signal-hook-registry@1.4.8",
         "cargo:signal-hook@0.4.6",
         "cargo:simd_cesu8@1.2.0",
@@ -10616,15 +10500,15 @@
         "cargo:smallvec@1.16.6",
         "cargo:socket2@0.6.5",
         "cargo:stable_deref_trait@1.2.1",
-        "cargo:string_cache@0.9.0",
-        "cargo:string_cache_codegen@0.6.1",
+        "cargo:string_cache@0.11.0",
+        "cargo:string_cache_codegen@0.11.2",
         "cargo:system-configuration-sys@0.6.0",
         "cargo:system-configuration@0.7.0",
-        "cargo:system-deps@6.2.2",
+        "cargo:system-deps@7.0.8",
+        "cargo:system-deps@9.0.1",
         "cargo:tempfile@3.27.0",
         "cargo:tendril@0.5.1",
-        "cargo:toml_datetime@0.6.3",
-        "cargo:tray-icon@0.25.1",
+        "cargo:tray-icon@0.27.0",
         "cargo:tungstenite@0.30.0",
         "cargo:unicode-normalization@0.1.26",
         "cargo:unicode-segmentation@1.13.3",
@@ -10632,9 +10516,9 @@
         "cargo:url@2.5.9",
         "cargo:uuid@1.29.3",
         "cargo:version_check@0.9.5",
-        "cargo:web_atoms@0.2.6",
+        "cargo:web_atoms@0.3.0",
         "cargo:window-vibrancy@0.8.1",
-        "cargo:wry@0.57.3"
+        "cargo:wry@0.58.2"
       ]
     },
     {
@@ -10781,7 +10665,7 @@
         "LICENSE"
       ],
       "components": [
-        "cargo:tauri-winres@0.3.6"
+        "cargo:tauri-winres@0.3.7"
       ]
     },
     {
@@ -11030,7 +10914,7 @@
         "LICENSE.spdx"
       ],
       "components": [
-        "cargo:muda@0.20.0"
+        "cargo:muda@0.22.2"
       ]
     },
     {
@@ -11066,7 +10950,8 @@
         "LICENSE"
       ],
       "components": [
-        "cargo:libloading@0.7.4"
+        "cargo:libloading@0.7.4",
+        "cargo:libloading@0.9.1"
       ]
     },
     {
@@ -11184,15 +11069,6 @@
       ]
     },
     {
-      "sha256": "c7495b7b3a525563d3a3f4003277a9db6ef7fd02ce4a3bd4b8103944c4037a32",
-      "names": [
-        "LICENSE-MIT"
-      ],
-      "components": [
-        "cargo:proc-macro-error-attr3@3.1.1"
-      ]
-    },
-    {
       "sha256": "c76f740d1521b9bed9ca7a04ad526c310493c62621b1341d623b431736533b30",
       "names": [
         "LICENSE",
@@ -11200,8 +11076,8 @@
       ],
       "components": [
         "cargo:cssparser-macros@0.7.1",
-        "cargo:cssparser@0.37.0",
-        "cargo:selectors@0.38.0"
+        "cargo:cssparser@0.38.0",
+        "cargo:selectors@0.41.0"
       ]
     },
     {
@@ -11435,8 +11311,8 @@
         "https://github.com/tauri-apps/libappindicator-rs/blob/eafd1e3682a1247f595410266091e9684021cb6f/LICENSE-MIT (SHA-256 d2c4a2667e88ca68ced937efa2768130e147896bcf8d9bcaaa7aeb19124a76ba)"
       ],
       "components": [
-        "cargo:libappindicator-sys@0.9.0",
-        "cargo:libappindicator@0.9.0"
+        "cargo:libappindicator-sys@0.10.0",
+        "cargo:libappindicator@0.10.0"
       ]
     },
     {
@@ -11679,11 +11555,11 @@
         "LICENSE"
       ],
       "components": [
-        "cargo:phf@0.13.1",
-        "cargo:phf_codegen@0.13.1",
-        "cargo:phf_generator@0.13.1",
-        "cargo:phf_macros@0.13.1",
-        "cargo:phf_shared@0.13.1"
+        "cargo:phf@0.14.0",
+        "cargo:phf_codegen@0.14.0",
+        "cargo:phf_generator@0.14.0",
+        "cargo:phf_macros@0.14.0",
+        "cargo:phf_shared@0.14.0"
       ]
     },
     {
@@ -11777,7 +11653,7 @@
         "LICENSE-MIT"
       ],
       "components": [
-        "cargo:http@1.5.0"
+        "cargo:http@1.6.0"
       ]
     },
     {
@@ -11860,15 +11736,6 @@
       ],
       "components": [
         "cargo:option-ext@0.2.0"
-      ]
-    },
-    {
-      "sha256": "fbd4b828865bddeb14a224f98e55f40925f4e5f73c1d5b626e0bbf66f09b62a0",
-      "names": [
-        "LICENSE-APACHE"
-      ],
-      "components": [
-        "cargo:proc-macro-error3@3.1.1"
       ]
     },
     {
@@ -11970,9 +11837,9 @@
       "sourceArchiveUrl": "https://crates.io/api/v1/crates/cssparser-macros/0.7.1/download"
     },
     {
-      "component": "cargo:cssparser@0.37.0",
+      "component": "cargo:cssparser@0.38.0",
       "sourceUrl": "https://github.com/servo/rust-cssparser",
-      "sourceArchiveUrl": "https://crates.io/api/v1/crates/cssparser/0.37.0/download"
+      "sourceArchiveUrl": "https://crates.io/api/v1/crates/cssparser/0.38.0/download"
     },
     {
       "component": "cargo:dtoa-short@0.3.5",
@@ -11985,9 +11852,9 @@
       "sourceArchiveUrl": "https://crates.io/api/v1/crates/option-ext/0.2.0/download"
     },
     {
-      "component": "cargo:selectors@0.38.0",
+      "component": "cargo:selectors@0.41.0",
       "sourceUrl": "https://github.com/servo/stylo",
-      "sourceArchiveUrl": "https://crates.io/api/v1/crates/selectors/0.38.0/download"
+      "sourceArchiveUrl": "https://crates.io/api/v1/crates/selectors/0.41.0/download"
     }
   ]
 }
