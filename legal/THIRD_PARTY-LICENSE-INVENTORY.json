@@ -1119,17 +1119,6 @@
     {
       "ecosystem": "cargo",
       "name": "dirs",
-      "version": "6.0.0",
-      "license": "MIT OR Apache-2.0",
-      "sourceUrl": "https://github.com/soc/dirs-rs",
-      "licenseTextHashes": [
-        "74f1c9127a52df2c3a97824a7e7ac7eace026839599009a64c0a24ad7cd460e3",
-        "f25a5b606859d4fa98c044a5a958de63a12f2f3718306df7f1a0d27fc49b7f7a"
-      ]
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "dirs",
       "version": "7.0.0",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://codeberg.org/dirs/dirs-rs",
@@ -9865,7 +9854,6 @@
       ],
       "components": [
         "cargo:dirs-sys@0.5.0",
-        "cargo:dirs@6.0.0",
         "cargo:dirs@7.0.0"
       ]
     },
@@ -11634,7 +11622,6 @@
       ],
       "components": [
         "cargo:dirs-sys@0.5.0",
-        "cargo:dirs@6.0.0",
         "cargo:dirs@7.0.0"
       ]
     },

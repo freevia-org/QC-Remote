@@ -7351,7 +7351,7 @@ SOFTWARE.
 ================================================================================
 SHA-256: 74f1c9127a52df2c3a97824a7e7ac7eace026839599009a64c0a24ad7cd460e3
 Source file names: LICENSE-APACHE
-Applies to: cargo:dirs-sys@0.5.0, cargo:dirs@6.0.0, cargo:dirs@7.0.0
+Applies to: cargo:dirs-sys@0.5.0, cargo:dirs@7.0.0
 --------------------------------------------------------------------------------
 Apache License
                         Version 2.0, January 2004
@@ -16714,7 +16714,7 @@ SOFTWARE.
 ================================================================================
 SHA-256: f25a5b606859d4fa98c044a5a958de63a12f2f3718306df7f1a0d27fc49b7f7a
 Source file names: LICENSE-MIT
-Applies to: cargo:dirs-sys@0.5.0, cargo:dirs@6.0.0, cargo:dirs@7.0.0
+Applies to: cargo:dirs-sys@0.5.0, cargo:dirs@7.0.0
 --------------------------------------------------------------------------------
 Copyright (c) 2018-2019 dirs-rs contributors
 
