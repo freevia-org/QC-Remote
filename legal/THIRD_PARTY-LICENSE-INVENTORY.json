@@ -11314,7 +11314,7 @@
     {
       "sha256": "ca2abdf695884c77ea4b4a5b64ca7b732d9d9dbade4eebc1c2e76c53e9e3bc83",
       "names": [
-        "UNLICENSE"
+        "https://github.com/iovxw/ksni/blob/2397cc2ce535ba4e7ed77fecd94731c5239923e7/UNLICENSE (SHA-256 7e12e5df4bae12cb21581ba157ced20e1986a0508dd10d0e8a4ab9a4cf94e85c)"
       ],
       "components": [
         "cargo:ksni@0.3.7"
