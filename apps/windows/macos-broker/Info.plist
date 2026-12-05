@@ -5,8 +5,8 @@
 <key>CFBundleIdentifier</key><string>org.freevia.qcremote.broker-menu</string>
 <key>CFBundleName</key><string>QC Device Broker</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>210</string>
-<key>CFBundleShortVersionString</key><string>1.0.15</string>
+<key>CFBundleVersion</key><string>211</string>
+<key>CFBundleShortVersionString</key><string>1.0.16</string>
 <key>LSUIElement</key><true/>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 </dict></plist>

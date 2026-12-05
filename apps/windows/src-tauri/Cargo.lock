@@ -3442,7 +3442,7 @@ dependencies = [
 
 [[package]]
 name = "qc-remote"
-version = "1.0.15"
+version = "1.0.16"
 dependencies = [
  "async-trait",
  "axum",

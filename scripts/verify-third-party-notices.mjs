@@ -65,7 +65,7 @@ export const SHIPPED_CARGO_ROOTS = [
   { manifest: 'apps/windows/src-tauri/Cargo.toml', target: 'x86_64-apple-darwin', features: 'tray-sidecar' },
   { manifest: 'apps/windows/src-tauri/Cargo.toml', target: 'aarch64-apple-darwin', features: 'tray-sidecar' },
   { manifest: 'services/device-broker/Cargo.toml', target: 'x86_64-pc-windows-msvc' },
-  { manifest: 'services/device-broker/Cargo.toml', target: 'x86_64-unknown-linux-gnu' },
+  { manifest: 'services/device-broker/Cargo.toml', target: 'x86_64-unknown-linux-gnu', features: 'linux-tray' },
   { manifest: 'services/device-broker/Cargo.toml', target: 'x86_64-apple-darwin' },
   { manifest: 'services/device-broker/Cargo.toml', target: 'aarch64-apple-darwin' },
   { manifest: 'packages/rust/quadcortex-android/Cargo.toml', target: 'aarch64-linux-android' },
@@ -73,12 +73,14 @@ export const SHIPPED_CARGO_ROOTS = [
 export const SHIPPED_NPM_ROOTS = ['apps/windows', 'apps/android'];
 const ALL_CARGO_MANIFESTS = ['Cargo.toml', 'apps/windows/src-tauri/Cargo.toml'];
 
-// This one path package is still a third-party component: it is the published
-// glib 0.18.5 source with a documented, minimal upstream safety backport.
+// These path packages are still third-party components: pinned upstream source
+// archives included in the repository, with documented local backports where noted.
 const VENDORED_CARGO_PACKAGES = new Map([
   ['glib@0.18.5', 'apps/windows/src-tauri/vendor/glib-0.18.5/Cargo.toml'],
   ['glib-macros@0.18.5', 'apps/windows/src-tauri/vendor/glib-macros-0.18.5/Cargo.toml'],
   ['gtk3-macros@0.18.2', 'apps/windows/src-tauri/vendor/gtk3-macros-0.18.2/Cargo.toml'],
+  // Used by the app's shipped Linux tray-sidecar broker.
+  ['ksni@0.3.7', 'apps/windows/src-tauri/vendor/ksni-0.3.7/Cargo.toml'],
 ]);
 
 function isThirdPartyCargoPackage(item) {
