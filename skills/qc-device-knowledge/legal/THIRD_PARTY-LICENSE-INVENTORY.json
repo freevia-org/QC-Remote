@@ -299,7 +299,7 @@
       "name": "bit-set",
       "version": "0.11.1",
       "license": "Apache-2.0 OR MIT",
-      "sourceUrl": "https://github.com/contain-rs/bit-set",
+      "sourceUrl": "https://github.com/contain-rs/bit-vec",
       "licenseTextHashes": [
         "4c4e6eed8b86b56fa8f22056ff64bbaae60df3fd0a0101a289729b4477bae1d4",
         "7e1b38c60796dd9949d6f26bd124e353a4a709b70e90810e2608f30195454da0"
@@ -4512,7 +4512,7 @@
     {
       "ecosystem": "cargo",
       "name": "system-deps",
-      "version": "9.0.1",
+      "version": "7.0.8",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/gdesmott/system-deps",
       "licenseTextHashes": [
@@ -4523,7 +4523,7 @@
     {
       "ecosystem": "cargo",
       "name": "system-deps",
-      "version": "7.0.8",
+      "version": "9.0.1",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/gdesmott/system-deps",
       "licenseTextHashes": [
@@ -10373,7 +10373,7 @@
       "names": [
         "LICENSE",
         "LICENSE-APACHE",
-        "https://github.com/tauri-apps/libappindicator-rs/blob/eafd1e3682a1247f595410266091e9684021cb6f/LICENSE-APACHE (SHA-256 954f335b8baf5e1a5748b3a1bf6eeb2ec0b28ae19813f02063d64be005765a76)"
+        "https://github.com/tauri-apps/libappindicator-rs/blob/d9cfa26a20f9f1f91869d0253acd7d5adeda9999/LICENSE-APACHE (SHA-256 769f80b5bcb42ed0af4e4d2fd74e1ac9bf843cb80c5a29219d1ef3544428a6bb)"
       ],
       "components": [
         "cargo:arc-swap@1.9.3",
@@ -11296,7 +11296,7 @@
       "sha256": "d2c4a2667e88ca68ced937efa2768130e147896bcf8d9bcaaa7aeb19124a76ba",
       "names": [
         "LICENSE-MIT",
-        "https://github.com/tauri-apps/libappindicator-rs/blob/eafd1e3682a1247f595410266091e9684021cb6f/LICENSE-MIT (SHA-256 d2c4a2667e88ca68ced937efa2768130e147896bcf8d9bcaaa7aeb19124a76ba)"
+        "https://github.com/tauri-apps/libappindicator-rs/blob/d9cfa26a20f9f1f91869d0253acd7d5adeda9999/LICENSE-MIT (SHA-256 d2c4a2667e88ca68ced937efa2768130e147896bcf8d9bcaaa7aeb19124a76ba)"
       ],
       "components": [
         "cargo:libappindicator-sys@0.10.0",
