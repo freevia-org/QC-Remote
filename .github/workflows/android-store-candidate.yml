@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       runner:
-        description: Use the local I5 runner, or choose GitHub-hosted Ubuntu as a fallback
+        description: auto uses a free local runner and otherwise GitHub-hosted; local or hosted forces one
         type: choice
-        options: [local, hosted]
-        default: local
+        options: [auto, local, hosted]
+        default: auto
 
 permissions:
   contents: read
@@ -17,19 +17,46 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Sends each job below to a free local runner, or to a GitHub-hosted one when
+  # the local runner is offline, paused or busy (scripts/pick-runners.mjs).
+  pick-runners:
+    name: Pick runners
+    if: ${{ github.ref == 'refs/heads/master' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      runners: ${{ steps.pick.outputs.runners }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            .github/actions
+            scripts
+      - id: pick
+        uses: ./.github/actions/pick-runners
+        with:
+          mode: ${{ inputs.runner || 'auto' }}
+          status-token: ${{ secrets.QC_RUNNER_STATUS_TOKEN }}
+          pools: |
+            build qc-remote-i5-linux ubuntu-24.04
+
   build:
     name: Build signed QC Remote Android candidate
     if: ${{ github.ref == 'refs/heads/master' }}
-    # The local I5 Linux runner already builds this app's Android CI lane with
-    # the same pinned SDK/NDK. Select hosted Ubuntu only when the local runner
-    # is unavailable or unsuitable for a particular manual build.
-    runs-on: ${{ inputs.runner == 'hosted' && 'ubuntu-24.04' || 'qc-remote-i5-linux' }}
+    # The local I5 Linux runner builds this app's Android CI lane with the same
+    # pinned SDK/NDK. In auto mode it is used when free, and hosted Ubuntu
+    # otherwise; local or hosted forces one for a particular manual build.
+    needs: pick-runners
+    runs-on: ${{ fromJSON(needs.pick-runners.outputs.runners || '{}')['build'] || 'ubuntu-24.04' }}
     timeout-minutes: 60
     steps:
       - name: Summarize runner selection
         env:
-          REQUESTED_RUNNER: ${{ inputs.runner || 'local' }}
-          RESOLVED_RUNNER: ${{ inputs.runner == 'hosted' && 'ubuntu-24.04' || 'qc-remote-i5-linux' }}
+          REQUESTED_RUNNER: ${{ inputs.runner || 'auto' }}
+          RESOLVED_RUNNER: ${{ fromJSON(needs.pick-runners.outputs.runners || '{}')['build'] || 'ubuntu-24.04' }}
           RUNNER_NAME: ${{ runner.name }}
           RUNNER_OS: ${{ runner.os }}
           RUNNER_ARCH: ${{ runner.arch }}

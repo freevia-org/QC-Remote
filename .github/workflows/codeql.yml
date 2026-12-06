@@ -4,12 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       runner_pool:
-        description: Run on the local I5 runner, or GitHub-hosted Ubuntu if local capacity is unavailable.
+        description: auto uses the local I5 runner when it is free and otherwise GitHub-hosted Ubuntu; local or hosted forces one
         type: choice
         options:
+          - auto
           - local
           - hosted
-        default: local
+        default: auto
         required: true
 
 permissions:
@@ -17,9 +18,35 @@ permissions:
   security-events: write
 
 jobs:
+  # Sends each job below to a free local runner, or to a GitHub-hosted one when
+  # the local runner is offline, paused or busy (scripts/pick-runners.mjs).
+  pick-runners:
+    name: Pick runners
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      runners: ${{ steps.pick.outputs.runners }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            .github/actions
+            scripts
+      - id: pick
+        uses: ./.github/actions/pick-runners
+        with:
+          mode: ${{ inputs.runner_pool || 'auto' }}
+          status-token: ${{ secrets.QC_RUNNER_STATUS_TOKEN }}
+          pools: |
+            analyze qc-remote-i5-linux ubuntu-24.04
+
   analyze:
     name: Analyze (${{ matrix.language }})
-    runs-on: ${{ inputs.runner_pool == 'hosted' && 'ubuntu-24.04' || 'qc-remote-i5-linux' }}
+    needs: pick-runners
+    runs-on: ${{ fromJSON(needs.pick-runners.outputs.runners || '{}')['analyze'] || 'ubuntu-24.04' }}
     # One hung analysis would hold the only self-hosted runner for the default
     # six hours while every other workflow queues behind it.
     timeout-minutes: 30

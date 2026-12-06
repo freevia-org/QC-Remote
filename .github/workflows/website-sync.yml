@@ -6,6 +6,12 @@ name: Website sync
 
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: auto uses a free local runner and otherwise GitHub-hosted; local or hosted forces one
+        type: choice
+        options: [auto, local, hosted]
+        default: auto
 
 permissions:
   contents: read
@@ -16,8 +22,34 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Sends each job below to a free local runner, or to a GitHub-hosted one when
+  # the local runner is offline, paused or busy (scripts/pick-runners.mjs).
+  pick-runners:
+    name: Pick runners
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      runners: ${{ steps.pick.outputs.runners }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            .github/actions
+            scripts
+      - id: pick
+        uses: ./.github/actions/pick-runners
+        with:
+          mode: ${{ inputs.runner || 'auto' }}
+          status-token: ${{ secrets.QC_RUNNER_STATUS_TOKEN }}
+          pools: |
+            check qc-remote-i5-linux ubuntu-24.04
+
   check:
-    runs-on: qc-remote-i5-linux
+    needs: pick-runners
+    runs-on: ${{ fromJSON(needs.pick-runners.outputs.runners || '{}')['check'] || 'ubuntu-24.04' }}
     timeout-minutes: 65
     steps:
       - name: Start original execution budget after admission

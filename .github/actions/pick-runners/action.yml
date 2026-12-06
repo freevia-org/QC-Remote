@@ -1,0 +1,36 @@
+name: Pick local or hosted runners
+description: >-
+  Sends each listed job to a free local self-hosted runner when there is one,
+  and to a GitHub-hosted runner otherwise (see scripts/pick-runners.mjs). Run it
+  in a short hosted job after actions/checkout; dependent jobs read the
+  `runners` output with fromJSON.
+
+inputs:
+  mode:
+    description: auto, local or hosted
+    required: false
+    default: auto
+  pools:
+    description: 'One job per line: "<job> <local-label> <hosted-label>", highest priority first.'
+    required: true
+  status-token:
+    description: Token that can read this repository's self-hosted runners. Without it, auto sends every job hosted.
+    required: false
+    default: ''
+
+outputs:
+  runners:
+    description: JSON object mapping each job to its runs-on label.
+    value: ${{ steps.pick.outputs.runners }}
+
+runs:
+  using: composite
+  steps:
+    - id: pick
+      shell: bash
+      env:
+        QC_RUNNER_MODE: ${{ inputs.mode }}
+        QC_RUNNER_POOLS: ${{ inputs.pools }}
+        QC_RUNNER_STATUS_TOKEN: ${{ inputs.status-token }}
+        GITHUB_TOKEN: ${{ github.token }}
+      run: node "$GITHUB_ACTION_PATH/../../../scripts/pick-runners.mjs"
