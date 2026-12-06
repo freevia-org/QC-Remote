@@ -10,6 +10,16 @@ rust-version = { workspace = true }
 repository = { workspace = true }
 exclude = ["/banner.png", "/examples"]
 
+# This vendor package has a standalone lockfile for independent audit runs.
+# Its published manifest remains a path dependency when consumed by the app.
+[workspace]
+
+# Keep standalone tests on the same reviewed GLib fixes as the consuming app.
+[patch.crates-io]
+glib = { path = "../glib-0.18.5" }
+glib-macros = { path = "../glib-macros-0.18.5" }
+gtk3-macros = { path = "../gtk3-macros-0.18.2" }
+
 [package.metadata.platforms.support]
 windows = { level = "full", notes = "" }
 linux = { level = "full", notes = "" }

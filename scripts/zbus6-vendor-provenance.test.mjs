@@ -115,6 +115,14 @@ test('zbus 6 runtime and Linux session-bus regressions stay in the shipped locke
   const plugin = path.join(vendorRoot, 'tauri-plugin-single-instance-2.5.5');
   const pluginManifest = readFileSync(path.join(plugin, 'Cargo.toml'), 'utf8');
   assert.match(pluginManifest, /\[target\.'cfg\(target_os = "linux"\)'\.dependencies\.zbus\][\s\S]*?version = "6\.5"[\s\S]*?features = \["default-rt", "service"\]/);
+  assert.match(pluginManifest, /^\[workspace\]$/m, 'the vendored package must resolve as an independent audit root');
+  assert.match(pluginManifest, /^glib = \{ path = "\.\.\/glib-0\.18\.5" \}$/m);
+  const pluginLock = readFileSync(path.join(plugin, 'Cargo.lock'), 'utf8');
+  assert.match(pluginLock, /name = "zbus"\nversion = "6\.6\.0"/);
+  assert.match(pluginLock, /name = "glib"\nversion = "0\.18\.5"\ndependencies =/, 'standalone audit lock must use the reviewed path-patched GLib');
+  for (const removed of ['proc-macro-error', 'zbus_names', 'zvariant', 'zvariant_derive']) {
+    assert.doesNotMatch(pluginLock, new RegExp(`name = "${removed}"`), `${removed} must not appear in the standalone audit graph`);
+  }
   const pluginLinux = readFileSync(path.join(plugin, 'src/platform_impl/linux.rs'), 'utf8');
   assert.doesNotMatch(pluginLinux, /zbus::blocking/);
   assert.match(pluginLinux, /\.release_name\(&self\.name\)/);
