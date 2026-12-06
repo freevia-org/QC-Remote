@@ -13,13 +13,15 @@ const dco = readFileSync(path.join(workflows, 'dco.yml'), 'utf8');
 const codeql = readFileSync(path.join(workflows, 'codeql.yml'), 'utf8');
 const helper = readFileSync(path.join(root, 'scripts', 'verify-dco-dispatch.mjs'), 'utf8');
 
-test('CodeQL stays manual-only with local default and hosted fallback', () => {
+test('CodeQL stays manual-only and uses the local runner only when it is free', () => {
   const onBlock = codeql.match(/^on:\r?\n((?:[ \t].*\r?\n|[ \t]*\r?\n)*)/m)?.[1] ?? '';
   assert.match(onBlock, /^  workflow_dispatch:\r?\n/m);
   assert.doesNotMatch(onBlock, /^  (?!workflow_dispatch:)[A-Za-z0-9_-]+:/m);
   assert.match(onBlock, /^    inputs:\r?\n      runner_pool:/m);
-  assert.match(codeql, /options:\r?\n          - local\r?\n          - hosted\r?\n        default: local/m);
-  assert.match(codeql, /^    runs-on: \$\{\{ inputs\.runner_pool == 'hosted' && 'ubuntu-24\.04' \|\| 'qc-remote-i5-linux' \}\}$/m);
+  assert.match(codeql, /options:\r?\n          - auto\r?\n          - local\r?\n          - hosted\r?\n        default: auto/m);
+  assert.match(codeql, /mode: \$\{\{ inputs\.runner_pool \|\| 'auto' \}\}/);
+  assert.match(codeql, /^            analyze qc-remote-i5-linux ubuntu-24\.04$/m);
+  assert.match(codeql, /^    runs-on: \$\{\{ fromJSON\(needs\.pick-runners\.outputs\.runners \|\| '\{\}'\)\['analyze'\] \|\| 'ubuntu-24\.04' \}\}$/m);
 });
 
 test('DCO runs only by workflow dispatch from protected master', () => {
