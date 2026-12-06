@@ -6,13 +6,13 @@ The native protocol schema incorporates interoperability information derived fro
 
 Neural DSP and Quad Cortex are trademarks of Neural DSP Technologies Oy. Their use identifies compatibility only and does not indicate affiliation, authorization, sponsorship, endorsement, or support.
 
-Inventory: 646 locked runtime components; 0 unresolved license/version records.
+Inventory: 638 locked runtime components; 0 unresolved license/version records.
 
 Restricted SDK terms requiring publisher review: 0. These are listed in the machine-readable inventory and are not characterized as open-source licenses.
 
 For copyleft components, exact-version source archive locations are provided in `legal/THIRD_PARTY-SOURCE-OFFER.md`. Where a dependency offers multiple licenses, the machine-readable inventory records QC Remote's selected license.
 
-Bundled license/NOTICE texts: 321; runtime components without any bundled license text: 0. License labels and source evidence remain recorded for every component.
+Bundled license/NOTICE texts: 316; runtime components without any bundled license text: 0. License labels and source evidence remain recorded for every component.
 
 ## Shipped components
 
