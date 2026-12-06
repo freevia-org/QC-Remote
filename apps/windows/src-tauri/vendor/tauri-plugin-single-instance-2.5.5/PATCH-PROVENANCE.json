@@ -10,14 +10,20 @@
     {
       "path": "Cargo.toml",
       "upstreamSha256": "6de6ad77122cda3dee8dba7d386f776c88e13bf5d880484250d23239a0332423",
-      "patchedSha256": "257a2a92a217e6e32aa745866111d1dc0e7b34f5d2bc1cf5743ff12422760e87",
-      "reason": "Use the reviewed upstream zbus 6 Linux backend dependency and Tokio runtime feature; prohibit accidental publication of the downstream vendor copy."
+      "patchedSha256": "393dd174a043515625fb04c05c2ef0a36294ca7eed1977fb4e4e433a7f35a9f2",
+      "reason": "Use the reviewed upstream zbus 6 Linux backend dependency and Tokio runtime feature; prohibit accidental publication; declare a standalone lockfile boundary and apply the consuming app's reviewed GLib patches for audit/test resolution."
     },
     {
       "path": "Cargo.toml.orig",
       "upstreamSha256": "7aecc6dc958ae16a39bcff6a114a085be73ec07de4c50839d58d01e972292ab2",
-      "patchedSha256": "0635c690aac0c3299b01cc57ba30fdd005b64ea5911ad6e4e3d12a873dd629f1",
-      "reason": "Keep the source manifest aligned with the Linux zbus 6 migration and no-publish boundary."
+      "patchedSha256": "34a820311c98e3590200164c7d1e74ef9b1c4380a7723a577d2c56e08c55ec59",
+      "reason": "Keep the source manifest aligned with the Linux zbus 6 migration, no-publish boundary, standalone lockfile boundary, and reviewed GLib audit/test patches."
+    },
+    {
+      "path": "Cargo.lock",
+      "upstreamSha256": "82feab62adeadbb0ad194c91a5dd446d33c778c5a102c9e07e40a940aa8c0866",
+      "patchedSha256": "3f32318c790fa9a652544788027950424d303917a44b8d52cb85bb6a5029a6a6",
+      "reason": "Regenerate the standalone audit lock from the zbus 6.5 manifest and the reviewed GLib path patches so the scanned graph matches the vendored package's real dependency requirements."
     },
     {
       "path": "src/platform_impl/linux.rs",

@@ -16,5 +16,10 @@ successful forwarding, name release, cleanup, invalid and missing bus
 addresses, delivery failure, and single/current-thread Tauri runtime cases.
 
 The vendored crate keeps its upstream package version and license. Both Cargo
-manifests add only `publish = false` plus the zbus 6 dependency/runtime feature
-changes; this application-owned fork is not published as a new plugin release.
+manifests retain the `publish = false` and zbus 6 changes and declare this
+directory as a standalone workspace so its optional lockfile can be regenerated
+from its own manifest. They also pin the same reviewed GLib path patches as the
+consuming app so the standalone security-audit graph matches the shipped graph.
+Cargo ignores this dependency-local patch table when the crate is consumed by
+the application, whose workspace owns the effective patches. These are
+application-owned changes; this fork is not published as a new plugin release.

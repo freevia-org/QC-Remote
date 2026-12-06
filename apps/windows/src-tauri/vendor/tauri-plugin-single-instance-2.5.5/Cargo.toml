@@ -9,6 +9,10 @@
 # will likely look very different (and much more reasonable).
 # See Cargo.toml.orig for the original contents.
 
+# This vendored package has its own standalone lockfile for independent audit
+# runs; keep Cargo from inheriting the surrounding Tauri workspace.
+[workspace]
+
 [package]
 edition = "2024"
 rust-version = "1.90"
@@ -50,6 +54,15 @@ notes = ""
 [package.metadata.platforms.support.ios]
 level = "none"
 notes = ""
+
+# Keep standalone tests of this vendored crate on the same reviewed GLib
+# fixes as the consuming QC Remote application. These path patches are ignored
+# when this crate is used as a dependency; the application's workspace owns
+# its patch set.
+[patch.crates-io]
+glib = { path = "../glib-0.18.5" }
+glib-macros = { path = "../glib-macros-0.18.5" }
+gtk3-macros = { path = "../gtk3-macros-0.18.2" }
 
 [features]
 deep-link = ["dep:tauri-plugin-deep-link"]
