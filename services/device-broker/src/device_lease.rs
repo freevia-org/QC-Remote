@@ -843,7 +843,7 @@ impl Drop for LeaseStage {
             use windows_sys::Win32::Storage::FileSystem::{
                 FileDispositionInfo, SetFileInformationByHandle, FILE_DISPOSITION_INFO,
             };
-            let disposition = FILE_DISPOSITION_INFO { DeleteFile: true };
+            let disposition = FILE_DISPOSITION_INFO { DeleteFile: 1 };
             unsafe {
                 SetFileInformationByHandle(
                     self.file.as_raw_handle(),

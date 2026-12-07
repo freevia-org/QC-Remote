@@ -107,9 +107,9 @@ socket2 = { version = "=0.6.5", features = ["all"] }
 
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3.6", default-features = false, features = ["windows-native"] }
-windows-registry = "0.6"
+windows-registry = "0.101"
 
-windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Pipes", "Win32_Networking_WinSock"] }
+windows-sys = { version = "=0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Pipes", "Win32_Networking_WinSock"] }
 qc-windows-midi = { path = "../../../packages/rust/qc-windows-midi" }
 # The broker owns the native tray through windows-sys. The GUI has no direct
 # tray-icon, muda or tao API dependency; Tauri owns its own window/menu graph.
@@ -134,6 +134,12 @@ plist = "1.10"
 # already a transitive runtime dependency through Tauri/Wry on Linux.
 glib = "=0.18.5"
 zbus = { version = "=6.6.0", default-features = false, features = ["default-rt", "service"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+# tests/instance_lock.rs pumps the window messages the single-instance plugin
+# needs. windows-sys 0.101 is no longer unified with Tauri's own copy, so the
+# test names the feature itself.
+windows-sys = { version = "=0.101.0", features = ["Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 # Cross-platform TCP backpressure fixtures also run on Linux.

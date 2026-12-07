@@ -367,7 +367,7 @@ impl Drop for FreshFileCleanup {
             use windows_sys::Win32::Storage::FileSystem::{
                 FileDispositionInfo, SetFileInformationByHandle, FILE_DISPOSITION_INFO,
             };
-            let disposition = FILE_DISPOSITION_INFO { DeleteFile: true };
+            let disposition = FILE_DISPOSITION_INFO { DeleteFile: 1 };
             // The guard is declared after File and drops first; DELETE access
             // belongs to this exact fresh handle, never a colliding pathname.
             unsafe {
