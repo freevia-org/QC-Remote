@@ -18,17 +18,17 @@
     "@cloudflare/workers-types": "^5.20261129.1",
     "@cloudflare/vitest-plugin": "^1.10.2",
     "@msw/cloudflare": "^0.2.0",
-    "msw": "^3.0.3",
+    "msw": "^3.0.8",
     "typescript": "^5.9.2",
     "vitest": "^5.1.2",
-    "wrangler": "4.170.0"
+    "wrangler": "4.171.0"
   },
   "overrides": {
     "@modelcontextprotocol/client": "2.4.0",
     "@modelcontextprotocol/sdk": "1.32.2"
   },
   "dependencies": {
-    "@cloudflare/workers-oauth-provider": "1.2.4",
+    "@cloudflare/workers-oauth-provider": "1.4.0",
     "@modelcontextprotocol/client": "2.4.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@modelcontextprotocol/server": "2.4.0",
