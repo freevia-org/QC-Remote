@@ -21,7 +21,7 @@
     "msw": "^3.0.3",
     "typescript": "^5.9.2",
     "vitest": "^5.1.2",
-    "wrangler": "4.170.0"
+    "wrangler": "4.171.0"
   },
   "overrides": {
     "@modelcontextprotocol/client": "2.4.0",
