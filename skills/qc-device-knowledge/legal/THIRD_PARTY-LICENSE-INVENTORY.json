@@ -3658,7 +3658,7 @@
     {
       "ecosystem": "cargo",
       "name": "rmcp",
-      "version": "3.12.0",
+      "version": "3.12.1",
       "license": "Apache-2.0",
       "sourceUrl": "https://github.com/modelcontextprotocol/rust-sdk/",
       "licenseTextHashes": [
@@ -3786,7 +3786,7 @@
     {
       "ecosystem": "cargo",
       "name": "rustls",
-      "version": "0.23.46",
+      "version": "0.23.48",
       "license": "Apache-2.0 OR ISC OR MIT",
       "sourceUrl": "https://github.com/rustls/rustls",
       "licenseTextHashes": [
@@ -5543,17 +5543,6 @@
       "ecosystem": "cargo",
       "name": "windows-strings",
       "version": "0.5.1",
-      "license": "MIT OR Apache-2.0",
-      "sourceUrl": "https://github.com/microsoft/windows-rs",
-      "licenseTextHashes": [
-        "783829b43aacb86cb8e6cedcd777210c13f2081aae94419cc7a30e112977d488",
-        "ff82c90f84945c60601e96b43246009b9bc589f3ebe1cd8a0fd39a3520d8c310"
-      ]
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "windows-sys",
-      "version": "0.52.0",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/microsoft/windows-rs",
       "licenseTextHashes": [
@@ -9909,7 +9898,6 @@
         "cargo:windows-registry@0.6.1",
         "cargo:windows-result@0.4.1",
         "cargo:windows-strings@0.5.1",
-        "cargo:windows-sys@0.52.0",
         "cargo:windows-sys@0.59.0",
         "cargo:windows-sys@0.60.2",
         "cargo:windows-sys@0.61.2",
@@ -10432,7 +10420,7 @@
         "cargo:rustc_version@0.4.1",
         "cargo:rustix@1.1.6",
         "cargo:rustls-native-certs@0.8.4",
-        "cargo:rustls@0.23.46",
+        "cargo:rustls@0.23.48",
         "cargo:scoped-tls@1.0.1",
         "cargo:scopeguard@1.2.0",
         "cargo:security-framework-sys@2.17.0",
@@ -10631,7 +10619,7 @@
       "components": [
         "cargo:hyper-rustls@0.27.10",
         "cargo:rustls-native-certs@0.8.4",
-        "cargo:rustls@0.23.46"
+        "cargo:rustls@0.23.48"
       ]
     },
     {
@@ -10746,7 +10734,7 @@
       "components": [
         "cargo:hyper-rustls@0.27.10",
         "cargo:rustls-native-certs@0.8.4",
-        "cargo:rustls@0.23.46"
+        "cargo:rustls@0.23.48"
       ]
     },
     {
@@ -11626,7 +11614,7 @@
       ],
       "components": [
         "cargo:rmcp-macros@3.12.1",
-        "cargo:rmcp@3.12.0"
+        "cargo:rmcp@3.12.1"
       ]
     },
     {
@@ -11757,7 +11745,6 @@
         "cargo:windows-registry@0.6.1",
         "cargo:windows-result@0.4.1",
         "cargo:windows-strings@0.5.1",
-        "cargo:windows-sys@0.52.0",
         "cargo:windows-sys@0.59.0",
         "cargo:windows-sys@0.60.2",
         "cargo:windows-sys@0.61.2",
