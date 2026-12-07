@@ -465,7 +465,7 @@ fn remove_claim(claim: File, _path: &Path) -> io::Result<()> {
     use windows_sys::Win32::Storage::FileSystem::{
         FileDispositionInfo, SetFileInformationByHandle, FILE_DISPOSITION_INFO,
     };
-    let disposition = FILE_DISPOSITION_INFO { DeleteFile: true };
+    let disposition = FILE_DISPOSITION_INFO { DeleteFile: 1 };
     // SAFETY: `claim` is an open `File` owned by this function, so its handle is valid for the
     // whole call, and `claim_options` opened it with DELETE access. `disposition` is a live
     // local of the type `FileDispositionInfo` names, and its own size is passed.

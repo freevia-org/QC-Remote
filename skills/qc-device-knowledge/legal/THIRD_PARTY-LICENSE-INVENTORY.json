@@ -5420,6 +5420,28 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "windows-reference",
+      "version": "0.101.0",
+      "license": "MIT OR Apache-2.0",
+      "sourceUrl": "https://github.com/microsoft/windows-rs",
+      "licenseTextHashes": [
+        "783829b43aacb86cb8e6cedcd777210c13f2081aae94419cc7a30e112977d488",
+        "ff82c90f84945c60601e96b43246009b9bc589f3ebe1cd8a0fd39a3520d8c310"
+      ]
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "windows-time",
+      "version": "0.101.0",
+      "license": "MIT OR Apache-2.0",
+      "sourceUrl": "https://github.com/microsoft/windows-rs",
+      "licenseTextHashes": [
+        "783829b43aacb86cb8e6cedcd777210c13f2081aae94419cc7a30e112977d488",
+        "ff82c90f84945c60601e96b43246009b9bc589f3ebe1cd8a0fd39a3520d8c310"
+      ]
+    },
+    {
+      "ecosystem": "cargo",
       "name": "windows_x86_64_msvc",
       "version": "0.52.6",
       "license": "MIT OR Apache-2.0",
@@ -5453,6 +5475,17 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "windows-collections",
+      "version": "0.101.0",
+      "license": "MIT OR Apache-2.0",
+      "sourceUrl": "https://github.com/microsoft/windows-rs",
+      "licenseTextHashes": [
+        "783829b43aacb86cb8e6cedcd777210c13f2081aae94419cc7a30e112977d488",
+        "ff82c90f84945c60601e96b43246009b9bc589f3ebe1cd8a0fd39a3520d8c310"
+      ]
+    },
+    {
+      "ecosystem": "cargo",
       "name": "windows-core",
       "version": "0.62.2",
       "license": "MIT OR Apache-2.0",
@@ -5464,8 +5497,30 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "windows-core",
+      "version": "0.101.0",
+      "license": "MIT OR Apache-2.0",
+      "sourceUrl": "https://github.com/microsoft/windows-rs",
+      "licenseTextHashes": [
+        "783829b43aacb86cb8e6cedcd777210c13f2081aae94419cc7a30e112977d488",
+        "ff82c90f84945c60601e96b43246009b9bc589f3ebe1cd8a0fd39a3520d8c310"
+      ]
+    },
+    {
+      "ecosystem": "cargo",
       "name": "windows-future",
       "version": "0.3.2",
+      "license": "MIT OR Apache-2.0",
+      "sourceUrl": "https://github.com/microsoft/windows-rs",
+      "licenseTextHashes": [
+        "783829b43aacb86cb8e6cedcd777210c13f2081aae94419cc7a30e112977d488",
+        "ff82c90f84945c60601e96b43246009b9bc589f3ebe1cd8a0fd39a3520d8c310"
+      ]
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "windows-future",
+      "version": "0.101.0",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/microsoft/windows-rs",
       "licenseTextHashes": [
@@ -5508,8 +5563,30 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "windows-link",
+      "version": "0.101.0",
+      "license": "MIT OR Apache-2.0",
+      "sourceUrl": "https://github.com/microsoft/windows-rs",
+      "licenseTextHashes": [
+        "783829b43aacb86cb8e6cedcd777210c13f2081aae94419cc7a30e112977d488",
+        "ff82c90f84945c60601e96b43246009b9bc589f3ebe1cd8a0fd39a3520d8c310"
+      ]
+    },
+    {
+      "ecosystem": "cargo",
       "name": "windows-numerics",
       "version": "0.3.1",
+      "license": "MIT OR Apache-2.0",
+      "sourceUrl": "https://github.com/microsoft/windows-rs",
+      "licenseTextHashes": [
+        "783829b43aacb86cb8e6cedcd777210c13f2081aae94419cc7a30e112977d488",
+        "ff82c90f84945c60601e96b43246009b9bc589f3ebe1cd8a0fd39a3520d8c310"
+      ]
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "windows-numerics",
+      "version": "0.101.0",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/microsoft/windows-rs",
       "licenseTextHashes": [
@@ -5530,6 +5607,17 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "windows-registry",
+      "version": "0.101.0",
+      "license": "MIT OR Apache-2.0",
+      "sourceUrl": "https://github.com/microsoft/windows-rs",
+      "licenseTextHashes": [
+        "783829b43aacb86cb8e6cedcd777210c13f2081aae94419cc7a30e112977d488",
+        "ff82c90f84945c60601e96b43246009b9bc589f3ebe1cd8a0fd39a3520d8c310"
+      ]
+    },
+    {
+      "ecosystem": "cargo",
       "name": "windows-result",
       "version": "0.4.1",
       "license": "MIT OR Apache-2.0",
@@ -5541,8 +5629,30 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "windows-result",
+      "version": "0.101.0",
+      "license": "MIT OR Apache-2.0",
+      "sourceUrl": "https://github.com/microsoft/windows-rs",
+      "licenseTextHashes": [
+        "783829b43aacb86cb8e6cedcd777210c13f2081aae94419cc7a30e112977d488",
+        "ff82c90f84945c60601e96b43246009b9bc589f3ebe1cd8a0fd39a3520d8c310"
+      ]
+    },
+    {
+      "ecosystem": "cargo",
       "name": "windows-strings",
       "version": "0.5.1",
+      "license": "MIT OR Apache-2.0",
+      "sourceUrl": "https://github.com/microsoft/windows-rs",
+      "licenseTextHashes": [
+        "783829b43aacb86cb8e6cedcd777210c13f2081aae94419cc7a30e112977d488",
+        "ff82c90f84945c60601e96b43246009b9bc589f3ebe1cd8a0fd39a3520d8c310"
+      ]
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "windows-strings",
+      "version": "0.101.0",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/microsoft/windows-rs",
       "licenseTextHashes": [
@@ -5576,6 +5686,17 @@
       "ecosystem": "cargo",
       "name": "windows-sys",
       "version": "0.61.2",
+      "license": "MIT OR Apache-2.0",
+      "sourceUrl": "https://github.com/microsoft/windows-rs",
+      "licenseTextHashes": [
+        "783829b43aacb86cb8e6cedcd777210c13f2081aae94419cc7a30e112977d488",
+        "ff82c90f84945c60601e96b43246009b9bc589f3ebe1cd8a0fd39a3520d8c310"
+      ]
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "windows-sys",
+      "version": "0.101.0",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/microsoft/windows-rs",
       "licenseTextHashes": [
@@ -5631,6 +5752,17 @@
       "ecosystem": "cargo",
       "name": "windows",
       "version": "0.62.2",
+      "license": "MIT OR Apache-2.0",
+      "sourceUrl": "https://github.com/microsoft/windows-rs",
+      "licenseTextHashes": [
+        "783829b43aacb86cb8e6cedcd777210c13f2081aae94419cc7a30e112977d488",
+        "ff82c90f84945c60601e96b43246009b9bc589f3ebe1cd8a0fd39a3520d8c310"
+      ]
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "windows",
+      "version": "0.101.0",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/microsoft/windows-rs",
       "licenseTextHashes": [
@@ -9888,23 +10020,35 @@
         "license-apache-2.0"
       ],
       "components": [
+        "cargo:windows-collections@0.101.0",
         "cargo:windows-collections@0.3.2",
+        "cargo:windows-core@0.101.0",
         "cargo:windows-core@0.62.2",
+        "cargo:windows-future@0.101.0",
         "cargo:windows-future@0.3.2",
         "cargo:windows-implement@0.60.2",
         "cargo:windows-interface@0.59.3",
+        "cargo:windows-link@0.101.0",
         "cargo:windows-link@0.2.1",
+        "cargo:windows-numerics@0.101.0",
         "cargo:windows-numerics@0.3.1",
+        "cargo:windows-reference@0.101.0",
+        "cargo:windows-registry@0.101.0",
         "cargo:windows-registry@0.6.1",
+        "cargo:windows-result@0.101.0",
         "cargo:windows-result@0.4.1",
+        "cargo:windows-strings@0.101.0",
         "cargo:windows-strings@0.5.1",
+        "cargo:windows-sys@0.101.0",
         "cargo:windows-sys@0.59.0",
         "cargo:windows-sys@0.60.2",
         "cargo:windows-sys@0.61.2",
         "cargo:windows-targets@0.52.6",
         "cargo:windows-targets@0.53.5",
         "cargo:windows-threading@0.2.1",
+        "cargo:windows-time@0.101.0",
         "cargo:windows-version@0.1.7",
+        "cargo:windows@0.101.0",
         "cargo:windows@0.62.2",
         "cargo:windows_x86_64_msvc@0.52.6",
         "cargo:windows_x86_64_msvc@0.53.1"
@@ -11735,23 +11879,35 @@
         "license-mit"
       ],
       "components": [
+        "cargo:windows-collections@0.101.0",
         "cargo:windows-collections@0.3.2",
+        "cargo:windows-core@0.101.0",
         "cargo:windows-core@0.62.2",
+        "cargo:windows-future@0.101.0",
         "cargo:windows-future@0.3.2",
         "cargo:windows-implement@0.60.2",
         "cargo:windows-interface@0.59.3",
+        "cargo:windows-link@0.101.0",
         "cargo:windows-link@0.2.1",
+        "cargo:windows-numerics@0.101.0",
         "cargo:windows-numerics@0.3.1",
+        "cargo:windows-reference@0.101.0",
+        "cargo:windows-registry@0.101.0",
         "cargo:windows-registry@0.6.1",
+        "cargo:windows-result@0.101.0",
         "cargo:windows-result@0.4.1",
+        "cargo:windows-strings@0.101.0",
         "cargo:windows-strings@0.5.1",
+        "cargo:windows-sys@0.101.0",
         "cargo:windows-sys@0.59.0",
         "cargo:windows-sys@0.60.2",
         "cargo:windows-sys@0.61.2",
         "cargo:windows-targets@0.52.6",
         "cargo:windows-targets@0.53.5",
         "cargo:windows-threading@0.2.1",
+        "cargo:windows-time@0.101.0",
         "cargo:windows-version@0.1.7",
+        "cargo:windows@0.101.0",
         "cargo:windows@0.62.2",
         "cargo:windows_x86_64_msvc@0.52.6",
         "cargo:windows_x86_64_msvc@0.53.1"
