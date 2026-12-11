@@ -85,7 +85,7 @@ android {
         applicationId "org.freevia.qcremote"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 100016211
+        versionCode 100016212
         versionName "1.0.16"
         ndk {
             abiFilters 'arm64-v8a', 'x86_64'

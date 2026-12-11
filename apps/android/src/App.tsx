@@ -1030,6 +1030,15 @@ export function App({ appVersion = appPackage.version, appBuildNumber }: { appVe
     if (!native || usbBusy) return;
     await attemptUsbConnection(true);
   };
+  // The iOS shell's visible "Try the demo" button opens the same local demo as LOCAL DEMO.
+  const explicitDemoStart = useRef(startDemoDevice);
+  explicitDemoStart.current = startDemoDevice;
+  useEffect(() => {
+    const start = () => { void explicitDemoStart.current(); };
+    window.addEventListener("qcremote:start-demo", start);
+    return () => window.removeEventListener("qcremote:start-demo", start);
+  }, []);
+
   const openUsbStatusPanel = async () => {
     setWorkflowPanel("usb");
     if (demoActive) {
