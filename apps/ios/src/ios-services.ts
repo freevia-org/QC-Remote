@@ -20,7 +20,6 @@ const callbackUrl = "qcremote://oauth/callback";
 const storageKey = "qcr-ios-oauth-v1";
 type Stored = { client?: OAuthClientInformationMixed; tokens?: OAuthTokens; verifier?: string; state?: string; discovery?: unknown };
 const listeners = new Map<string, Set<(value: any) => void>>();
-const directStateFrames: Array<{ streamId?: string; sequence: number; observedAt: number; states: unknown[]; tempoClock?: Record<string, unknown> }> = [];
 let stored: Stored = {};
 let loaded = false;
 let loading: Promise<void> | undefined;
@@ -38,7 +37,6 @@ let lastStatus: any;
 let acceptedRemoteContext: { target?: BrokerTarget; guardSupported: boolean } | undefined;
 export const clearRemoteTarget = () => { acceptedRemoteContext = undefined; };
 let cursor = 0;
-let directIpadSession = false;
 const iosConnectionModeKey = "qc.remote.ios.connection-mode-v1";
 
 export type IosConnectionMode = "midi" | "auto" | "remote";
@@ -48,8 +46,6 @@ export function getIosConnectionMode(): IosConnectionMode | undefined {
   // route preferences without changing credentials or the stored preference.
   return "remote";
 }
-
-function prefersRemoteHost(): boolean { return true; }
 
 async function load(): Promise<void> {
   if (loaded) return;
@@ -85,19 +81,11 @@ async function revokeStoredTokens(): Promise<void> {
 }
 async function save(): Promise<void> { await QCIosNativeBridge.secureSet({ key: storageKey, value: JSON.stringify(stored) }); }
 function emit(name: string, value: unknown): void {
-  if (name === "qcStateBatch" && directIpadSession) {
-    directStateFrames.push(value as (typeof directStateFrames)[number]);
-    if (directStateFrames.length > 512) directStateFrames.splice(0, directStateFrames.length - 512);
-  }
   for (const listener of listeners.get(name) ?? []) listener(value);
 }
 function addListener<T>(eventName: string, listener: (value: T) => void): Promise<PluginListenerHandle> {
   const group = listeners.get(eventName) ?? new Set(); group.add(listener as (value: any) => void); listeners.set(eventName, group);
   return Promise.resolve({ remove: async () => { group.delete(listener as (value: any) => void); } } as PluginListenerHandle);
-}
-if (Capacitor.isNativePlatform()) {
-  void QCIosNativeBridge.addListener("qcStateBatch", (frame) => emit("qcStateBatch", frame)).catch(() => undefined);
-  void QCIosNativeBridge.addListener("qcConnection", (status) => emit("qcConnection", status)).catch(() => undefined);
 }
 const provider = {
   get redirectUrl() { return callbackUrl; },
@@ -147,7 +135,6 @@ async function awaitDemandConnection(): Promise<void> {
   if (!mcpConnected) throw new Error(authPending ? "Finish QC Remote Cloud sign-in in the browser to connect the paired host." : "Refresh the paired host to continue. Your sign-in is saved.");
 }
 async function establishMcp(generation: number): Promise<void> {
-  if (Capacitor.isNativePlatform() && !prefersRemoteHost()) throw new Error("Choose Remote mode before connecting to QC Remote Cloud.");
   if (generation !== connectionGeneration || client || !cloudActive()) return;
   await load();
   if (generation !== connectionGeneration || client || !cloudActive()) return;
@@ -249,20 +236,6 @@ async function invokeRemote(method: string, args: Record<string, unknown>, conte
 const nativePlugin = {
   async scan() {
     await load();
-    // Paired-host mode never uses the direct driver, so do not pay the native capability probe.
-    if (!prefersRemoteHost() && Capacitor.isNativePlatform()) {
-      const capabilities = await QCIosNativeBridge.platformCapabilities();
-      if (capabilities.deviceFamily === "ipad") {
-        const driver = await QCIosNativeBridge.scanUsbDriver();
-        if (driver.available || driver.connected) {
-          directIpadSession = Boolean(driver.connected);
-          return {
-            devices: [{ deviceId: 1, name: "Quad Cortex via iPad USB DriverKit", permission: true, interfaces: 1 }],
-            connected: Boolean(driver.connected), synchronized: Boolean(driver.synchronized)
-          };
-        }
-      }
-    }
     const observed = mcpConnected ? remoteConnection() : undefined;
     const ready = observed?.phase === "ready";
     const name = observed?.brokerTarget?.source === "demo" ? "Demo device via paired host" : "Quad Cortex via paired host";
@@ -270,25 +243,6 @@ const nativePlugin = {
 
   },
   async connect() {
-    // Paired-host mode never uses the direct driver, so do not pay the native capability probe.
-    if (!prefersRemoteHost() && Capacitor.isNativePlatform()) {
-      const capabilities = await QCIosNativeBridge.platformCapabilities();
-      if (capabilities.deviceFamily === "ipad") {
-        const driver = await QCIosNativeBridge.scanUsbDriver();
-        if (driver.available || directIpadSession) {
-          const result = await QCIosNativeBridge.connectUsbDriver();
-          directIpadSession = true;
-          directStateFrames.splice(0);
-          cursor = 0;
-          const previousClient = client;
-          client = undefined;
-          transport = undefined;
-          mcpConnected = false;
-          void previousClient?.close().catch(() => undefined);
-          return { connected: true, synchronized: result.synchronized, name: result.name, deviceId: result.deviceId };
-        }
-      }
-    }
     try { await connectMcp(); } catch (error) { throw error; }
     if (authPending || !mcpConnected) throw new Error("Finish QC Remote Cloud sign-in in the browser to connect the paired host.");
     const observed = remoteConnection();
@@ -299,55 +253,14 @@ const nativePlugin = {
   async disconnect() {
     retireMcpAttempt();
     clearRemoteTarget();
-    if (directIpadSession) {
-      directIpadSession = false;
-      directStateFrames.splice(0);
-      await QCIosNativeBridge.disconnectUsbDriver();
-    }
     try { await client?.close(); } finally { client = undefined; transport = undefined; mcpConnected = false; emit("qcConnection", { state: "disconnected" }); }
   },
   async diagnostics() {
-    if (directIpadSession) {
-      const [usb, driver] = await Promise.all([QCIosNativeBridge.scanUsbDriver(), QCIosNativeBridge.usbDriverDiagnostics()]);
-      return { connected: true, synchronized: Boolean(usb.synchronized), phase: usb.synchronized ? "ready" : "syncing", device: "Quad Cortex USB DriverKit", messagesReceived: 0, messagesSent: 0, decodeErrors: 0, expectedWriteStalls: 0, lastMessageType: 0, connectedAt: 0, setlistKnown: false, presetPosition: 0, modelCount: 0, readAttempts: 0, negativeReads: 0, interfaceId: driver.interfaceNumber ?? -1, inputEndpointAddress: driver.inputEndpointAddress ?? 0, inputMaxPacketSize: driver.inputPacketSize ?? 0, reportBytes: driver.reportLength ?? 0, midiAvailable: false, midiInterfaceId: -1, midiOutputEndpointAddress: 0, lastMidiQueueDelayMs: 0, maxMidiQueueDelayMs: 0, lastHidWriteDurationMs: 0, maxHidWriteDurationMs: 0, lastStateAt: Date.now(), writesQuarantined: driver.writesQuarantined === 1 };
-    }
     const observed = mcpConnected ? remoteConnection() : undefined;
     return { connected: observed?.phase === "ready", synchronized: observed?.phase === "ready", phase: observed?.phase ?? (authPending ? "connecting" : "disconnected"), device: observed?.brokerTarget?.source === "demo" ? "Paired host demo" : "QC Remote Cloud", messagesReceived: 0, messagesSent: 0, decodeErrors: 0, expectedWriteStalls: 0, lastMessageType: 0, connectedAt: 0, setlistKnown: false, presetPosition: 0, modelCount: 0, readAttempts: 0, negativeReads: 0, interfaceId: -1, inputEndpointAddress: 0, inputMaxPacketSize: 0, reportBytes: 0, midiAvailable: false, midiInterfaceId: -1, midiOutputEndpointAddress: 0, lastMidiQueueDelayMs: 0, maxMidiQueueDelayMs: 0, lastHidWriteDurationMs: 0, maxHidWriteDurationMs: 0, lastStateAt: Date.now(), writesQuarantined: false };
   },
   async gatewayInvoke({ method, params }: { method: string; params?: Record<string, unknown> }) {
     const capturedRemoteContext = acceptedRemoteContext;
-    if (directIpadSession) {
-      if (method === "system.status") {
-        const diagnostics = await nativePlugin.diagnostics();
-        return { deviceName: "Quad Cortex", usbDiagnostics: diagnostics, connected: diagnostics.connected, synchronized: diagnostics.synchronized };
-      }
-      if (method === "device.snapshot" || method === "device.currentPreset") {
-        const { snapshot } = await QCIosNativeBridge.driverCurrentPreset();
-        if (!snapshot) throw new Error("The Quad Cortex has not published its current preset yet.");
-        return snapshot;
-      }
-      if (method === "device.stateEvents") {
-        const after = Number(params?.afterSequence ?? 0);
-        const limit = Math.max(1, Math.min(512, Number(params?.limit ?? 256)));
-        const frames = directStateFrames.filter((frame) => frame.sequence > after).slice(0, limit);
-        return { native: true, streamId: frames.at(-1)?.streamId, latestSequence: frames.at(-1)?.sequence ?? after, frames };
-      }
-      const action = SHARED_QC_ACTIONS.find((candidate) => candidate.rpc === method);
-      if (action) {
-        if (!controlAccessPermitsAction(mode, action.name)) throw new Error(`The current ${mode} access mode does not allow ${action.name}.`);
-        const actionParams = { ...(params ?? {}) };
-        if (["risky-write", "persistent-write"].includes(action.classification)
-            || ["show_tuner", "show_gig_view", "copy_scene"].includes(action.name)) {
-          const accepted = await confirmIosWorkflow(`${action.description}\n\nContinue with ${action.name.replaceAll("_", " ")}?`);
-          if (!accepted) throw new Error("Cancelled.");
-          const required = action.required as readonly string[];
-          if (required.includes("confirm_risky_operation")) actionParams.confirmRiskyOperation = true;
-          if (required.includes("confirm_persistent_write")) actionParams.confirmPersistentWrite = true;
-        }
-        return QCIosNativeBridge.gatewayWriteUsb({ method, params: actionParams });
-      }
-      return QCIosNativeBridge.gatewayReadUsb({ method, params });
-    }
     if (!mcpConnected && stored.tokens && !authPending) await awaitDemandConnection();
     if (!mcpConnected) throw new Error(authPending ? "Finish QC Remote Cloud sign-in in the browser to connect the paired host." : "Refresh the paired host to continue. Your sign-in is saved.");
     return invokeRemote(method, params ?? {}, capturedRemoteContext);
@@ -358,21 +271,18 @@ export const QcUsbNative = nativePlugin as any;
 export const androidGatewayTransport = withDeviceConnectionSource(createGatewayClientTransport<GatewayTransport>(<T,>(method: string, params?: Record<string, unknown>) => nativePlugin.gatewayInvoke({ method, params }) as Promise<T>, "rpc"));
 export async function androidUsbRuntimeDiagnostics(): Promise<NonNullable<RuntimeStatus["usbDiagnostics"]> & { android: any }> {
   const android = await nativePlugin.diagnostics();
-  const physicalUsb = directIpadSession || !prefersRemoteHost() ? undefined : lastStatus?.usbDiagnostics;
+  const physicalUsb = lastStatus?.usbDiagnostics;
   const hostRelay = physicalUsb?.updaterRelay;
   const relayDetail = hostRelay && typeof hostRelay.enabled === "boolean"
     ? ` The paired host's QC internet forwarding is ${hostRelay.enabled ? "enabled" : "disabled"}.`
     : " Forwarding for QC account, cloud, and update requests depends on the paired host's QC Remote version and settings.";
   return {
     ...(physicalUsb ?? {}),
-    phase: directIpadSession ? android.phase : physicalUsb?.phase ?? "disconnected",
-    detail: directIpadSession
-      ? "Connected directly through the iPad DriverKit prototype. This direct iOS path does not provide the QC internet request forwarder; use Paired host mode for QC account, cloud, and update requests."
-      : !prefersRemoteHost() ? "No direct Quad Cortex USB session is active."
-        : mcpConnected ? `Connected through the QC Remote paired host.${relayDetail}`
-          : "Sign in to QC Remote Cloud to reach a paired host.",
-    connected: directIpadSession ? android.connected : Boolean(physicalUsb?.connected),
-    synchronized: directIpadSession ? android.synchronized : Boolean(physicalUsb?.synchronized),
+    phase: physicalUsb?.phase ?? "disconnected",
+    detail: mcpConnected ? `Connected through the QC Remote paired host.${relayDetail}`
+      : "Sign in to QC Remote Cloud to reach a paired host.",
+    connected: Boolean(physicalUsb?.connected),
+    synchronized: Boolean(physicalUsb?.synchronized),
     android
   };
 }
@@ -408,14 +318,13 @@ export const publicRelay: PublicRelayPort = {
   }
 };
 
-/** Switch the iOS UI's connection route after closing any current USB or cloud session. */
+/** Switch the iOS UI's connection route after closing the current cloud session. */
 export async function setIosConnectionMode(mode: IosConnectionMode): Promise<void> {
   if (mode !== "remote") throw new Error("This release supports paired-host control only.");
   const previousMode = localStorage.getItem(iosConnectionModeKey);
   localStorage.setItem(iosConnectionModeKey, mode);
   try {
     await nativePlugin.disconnect();
-    await QCIosNativeBridge.disconnectUsbMidi().catch(() => undefined);
   } catch (error) {
     if (previousMode === null) localStorage.removeItem(iosConnectionModeKey);
     else localStorage.setItem(iosConnectionModeKey, previousMode);

@@ -43,7 +43,8 @@ function IosApp() {
   return <div className="ios-iphone-shell">
     <aside className="ios-paired-host-notice" aria-label="Paired-host connection">
       <strong>Paired host</strong>
-      <span>Connect your Quad Cortex by USB to a computer running QC Remote. Sign in with the same account to control it here.</span>
+      <span>Connect your Quad Cortex by USB to a computer running QC Remote. Sign in with the same account to control it here. No hardware? Try the demo; it never changes a real device.</span>
+      <button type="button" className="ios-try-demo" onClick={() => window.dispatchEvent(new Event("qcremote:start-demo"))}>Try the demo</button>
     </aside>
     <div className="ios-iphone-content is-remote"><ObservedApp remote /></div>
   </div>;
