@@ -707,17 +707,6 @@
     },
     {
       "ecosystem": "cargo",
-      "name": "core-foundation",
-      "version": "0.9.4",
-      "license": "MIT OR Apache-2.0",
-      "sourceUrl": "https://github.com/servo/core-foundation-rs",
-      "licenseTextHashes": [
-        "3bfacc197ff245b6217891d481f11cf9be791a06baa086ba1f80c80a2273e947",
-        "954f335b8baf5e1a5748b3a1bf6eeb2ec0b28ae19813f02063d64be005765a76"
-      ]
-    },
-    {
-      "ecosystem": "cargo",
       "name": "core-graphics-types",
       "version": "0.2.0",
       "license": "MIT OR Apache-2.0",
@@ -2017,7 +2006,7 @@
     {
       "ecosystem": "cargo",
       "name": "hyper-util",
-      "version": "0.1.21",
+      "version": "0.1.22",
       "license": "MIT",
       "sourceUrl": "https://github.com/hyperium/hyper-util",
       "licenseTextHashes": [
@@ -2027,7 +2016,7 @@
     {
       "ecosystem": "cargo",
       "name": "hyper",
-      "version": "1.13.0",
+      "version": "1.13.1",
       "license": "MIT",
       "sourceUrl": "https://github.com/hyperium/hyper",
       "licenseTextHashes": [
@@ -2665,7 +2654,7 @@
     {
       "ecosystem": "cargo",
       "name": "memchr",
-      "version": "2.8.3",
+      "version": "2.8.4",
       "license": "Unlicense OR MIT",
       "sourceUrl": "https://github.com/BurntSushi/memchr",
       "licenseTextHashes": [
@@ -3536,12 +3525,12 @@
     {
       "ecosystem": "cargo",
       "name": "rand",
-      "version": "0.10.4",
+      "version": "0.10.5",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/rust-random/rand",
       "licenseTextHashes": [
-        "2411d70acb18e15ac32f7aace439a5c2725b8d0074510caf651d4c270d7c05aa",
         "cc367a7134c2b07d995a2f8dea591094a1d100e49c68513f729fdf3eaf580a21",
+        "d7f7ad3079ae954d476e65167317fd057438ee120713688f83c550525195db6f",
         "fee4d7ce394c9161daabd2797e22d8d5ed80ea3c0f4524b242ab22582d2cc412"
       ]
     },
@@ -3648,7 +3637,7 @@
     {
       "ecosystem": "cargo",
       "name": "rmcp-macros",
-      "version": "3.12.1",
+      "version": "3.14.0",
       "license": "Apache-2.0",
       "sourceUrl": "https://github.com/modelcontextprotocol/rust-sdk/",
       "licenseTextHashes": [
@@ -3658,7 +3647,7 @@
     {
       "ecosystem": "cargo",
       "name": "rmcp",
-      "version": "3.12.1",
+      "version": "3.14.0",
       "license": "Apache-2.0",
       "sourceUrl": "https://github.com/modelcontextprotocol/rust-sdk/",
       "licenseTextHashes": [
@@ -3957,7 +3946,7 @@
     {
       "ecosystem": "cargo",
       "name": "serde_core",
-      "version": "1.0.229",
+      "version": "1.0.230",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/serde-rs/serde",
       "licenseTextHashes": [
@@ -3990,7 +3979,7 @@
     {
       "ecosystem": "cargo",
       "name": "serde_derive",
-      "version": "1.0.229",
+      "version": "1.0.230",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/serde-rs/serde",
       "licenseTextHashes": [
@@ -4001,7 +3990,7 @@
     {
       "ecosystem": "cargo",
       "name": "serde_json",
-      "version": "1.0.154",
+      "version": "1.0.157",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/serde-rs/json",
       "licenseTextHashes": [
@@ -4089,7 +4078,7 @@
     {
       "ecosystem": "cargo",
       "name": "serde",
-      "version": "1.0.229",
+      "version": "1.0.230",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/serde-rs/serde",
       "licenseTextHashes": [
@@ -4477,7 +4466,7 @@
     {
       "ecosystem": "cargo",
       "name": "system-configuration",
-      "version": "0.7.0",
+      "version": "0.8.0",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/mullvad/system-configuration-rs",
       "licenseTextHashes": [
@@ -8284,7 +8273,7 @@
         "LICENSE"
       ],
       "components": [
-        "cargo:hyper@1.13.0"
+        "cargo:hyper@1.13.1"
       ]
     },
     {
@@ -8473,7 +8462,7 @@
         "cargo:jiff-tzdb@0.1.8",
         "cargo:jiff@0.2.35",
         "cargo:jiff@1.1.0",
-        "cargo:memchr@2.8.3",
+        "cargo:memchr@2.8.4",
         "cargo:walkdir@2.5.0"
       ]
     },
@@ -8720,7 +8709,6 @@
         "COPYRIGHT"
       ],
       "components": [
-        "cargo:rand@0.10.4",
         "cargo:rand_pcg@0.10.2"
       ]
     },
@@ -9103,12 +9091,12 @@
         "cargo:rustversion@1.0.23",
         "cargo:semver@1.0.28",
         "cargo:serde-untagged@0.1.9",
-        "cargo:serde@1.0.229",
-        "cargo:serde_core@1.0.229",
-        "cargo:serde_derive@1.0.229",
+        "cargo:serde@1.0.230",
+        "cargo:serde_core@1.0.230",
+        "cargo:serde_derive@1.0.230",
         "cargo:serde_derive_internals@0.29.1",
         "cargo:serde_derive_internals@0.30.0",
-        "cargo:serde_json@1.0.154",
+        "cargo:serde_json@1.0.157",
         "cargo:serde_path_to_error@0.1.20",
         "cargo:serde_repr@0.1.21",
         "cargo:servo_arc@0.5.0",
@@ -9283,7 +9271,6 @@
       "components": [
         "cargo:core-foundation-sys@0.8.7",
         "cargo:core-foundation@0.10.1",
-        "cargo:core-foundation@0.9.4",
         "cargo:core-graphics-types@0.2.0",
         "cargo:core-graphics@0.25.0",
         "cargo:string_cache@0.11.0",
@@ -9736,7 +9723,7 @@
         "cargo:jiff-tzdb@0.1.8",
         "cargo:jiff@0.2.35",
         "cargo:jiff@1.1.0",
-        "cargo:memchr@2.8.3",
+        "cargo:memchr@2.8.4",
         "cargo:same-file@1.0.6",
         "cargo:walkdir@2.5.0",
         "cargo:winapi-util@0.1.11"
@@ -10279,12 +10266,12 @@
         "cargo:ryu@1.0.23",
         "cargo:semver@1.0.28",
         "cargo:serde-untagged@0.1.9",
-        "cargo:serde@1.0.229",
-        "cargo:serde_core@1.0.229",
-        "cargo:serde_derive@1.0.229",
+        "cargo:serde@1.0.230",
+        "cargo:serde_core@1.0.230",
+        "cargo:serde_derive@1.0.230",
         "cargo:serde_derive_internals@0.29.1",
         "cargo:serde_derive_internals@0.30.0",
-        "cargo:serde_json@1.0.154",
+        "cargo:serde_json@1.0.157",
         "cargo:serde_path_to_error@0.1.20",
         "cargo:serde_repr@0.1.21",
         "cargo:serde_urlencoded@0.7.1",
@@ -10492,7 +10479,6 @@
         "cargo:concurrent-queue@2.5.0",
         "cargo:core-foundation-sys@0.8.7",
         "cargo:core-foundation@0.10.1",
-        "cargo:core-foundation@0.9.4",
         "cargo:core-graphics-types@0.2.0",
         "cargo:core-graphics@0.25.0",
         "cargo:core_detect@1.0.0",
@@ -10582,7 +10568,7 @@
         "cargo:string_cache@0.11.0",
         "cargo:string_cache_codegen@0.11.2",
         "cargo:system-configuration-sys@0.6.0",
-        "cargo:system-configuration@0.7.0",
+        "cargo:system-configuration@0.8.0",
         "cargo:system-deps@7.0.8",
         "cargo:system-deps@9.0.1",
         "cargo:tempfile@3.27.0",
@@ -11280,7 +11266,7 @@
         "LICENSE-MIT"
       ],
       "components": [
-        "cargo:rand@0.10.4"
+        "cargo:rand@0.10.5"
       ]
     },
     {
@@ -11422,6 +11408,15 @@
       ]
     },
     {
+      "sha256": "d7f7ad3079ae954d476e65167317fd057438ee120713688f83c550525195db6f",
+      "names": [
+        "COPYRIGHT"
+      ],
+      "components": [
+        "cargo:rand@0.10.5"
+      ]
+    },
+    {
       "sha256": "d9ba37d9bbdf711b0de66cd3b200142b10b7038e573fb869d535a27ce41165ec",
       "names": [
         "LICENSE"
@@ -11540,7 +11535,7 @@
         "LICENSE"
       ],
       "components": [
-        "cargo:hyper-util@0.1.21"
+        "cargo:hyper-util@0.1.22"
       ]
     },
     {
@@ -11683,7 +11678,7 @@
       ],
       "components": [
         "cargo:system-configuration-sys@0.6.0",
-        "cargo:system-configuration@0.7.0"
+        "cargo:system-configuration@0.8.0"
       ]
     },
     {
@@ -11757,8 +11752,8 @@
         "LICENSE"
       ],
       "components": [
-        "cargo:rmcp-macros@3.12.1",
-        "cargo:rmcp@3.12.1"
+        "cargo:rmcp-macros@3.14.0",
+        "cargo:rmcp@3.14.0"
       ]
     },
     {
@@ -11870,7 +11865,7 @@
         "LICENSE-APACHE"
       ],
       "components": [
-        "cargo:rand@0.10.4"
+        "cargo:rand@0.10.5"
       ]
     },
     {
