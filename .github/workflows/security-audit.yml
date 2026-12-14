@@ -255,7 +255,7 @@ jobs:
       # binary instead; install-action verifies its checksum. The audit itself,
       # its advisory database fetch, check runs and failure rules are unchanged.
       - name: Install prebuilt cargo-audit
-        uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: cargo-audit
         if: ${{ (success()) && (!contains(runner.name, '-i5-') || steps.runner_budget_002.outputs.ready == 'true') }}
