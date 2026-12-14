@@ -72,7 +72,7 @@ axum = "0.8"
 # lock file as axum's own dependencies.
 hyper = { version = "=1.13.0", features = ["http1", "server"] }
 hyper-util = { version = "=0.1.21", features = ["server-graceful", "service", "tokio"] }
-base64 = "0.22"
+base64 = "0.23"
 # Locates the Documents folder (SHGetKnownFolderPath) for backups a remote or
 # MCP caller asks for. Already in the lock file through Tauri.
 dirs = "7"
