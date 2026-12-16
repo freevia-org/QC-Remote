@@ -1,6 +1,6 @@
 {
   "name": "@qc-remote/windows",
-  "version": "1.0.8",
+  "version": "1.0.16",
   "license": "(MIT OR Apache-2.0) AND LicenseRef-QC-Remote-Reference",
   "private": true,
   "type": "module",
@@ -8,7 +8,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
-    "test": "node --experimental-strip-types --test tests/demo-broker-lifecycle.test.ts tests/browser-pairing-session.test.ts tests/block-editor-keyboard.test.ts tests/qc-readiness.test.ts tests/updater-relay-setting.test.ts tests/window-lifecycle.test.ts tests/macos-host.test.ts tests/store-policy-local-integrations.test.ts",
+    "test": "node --experimental-strip-types --test tests/demo-broker-lifecycle.test.ts tests/browser-pairing-session.test.ts tests/block-editor-keyboard.test.ts tests/qc-readiness.test.ts tests/updater-relay-setting.test.ts tests/window-lifecycle.test.ts tests/macos-host.test.ts tests/store-policy-local-integrations.test.ts tests/connection-events.test.ts tests/relay-connectors.test.ts tests/tauri-invoke.test.ts tests/app-source-pins.test.ts tests/scoped-listener.test.ts",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
     "tauri:build:mac": "sh ../../scripts/build-macos-broker-menu.sh && tauri icon src-tauri/icons/icon.png --output src-tauri/icons/generated && tauri build --config src-tauri/tauri.macos.conf.json --features desktop-broker,custom-protocol"
@@ -19,7 +19,7 @@
     "@qc-remote/form-factors": "0.1.0",
     "@qc-remote/theme": "0.1.0",
     "@qc-remote/ui": "0.1.0",
-    "@tauri-apps/api": "2.12.4",
+    "@tauri-apps/api": "2.13.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -27,10 +27,10 @@
   "devDependencies": {
     "@tauri-apps/cli": "2.11.5",
     "@types/qrcode": "^1.5.6",
-    "@types/react": "^19.2.14",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react": "6.1.2",
+    "@vitejs/plugin-react": "6.3.1",
     "typescript": "^7.0.2",
-    "vite": "^8.3.5"
+    "vite": "^8.4.2"
   }
 }

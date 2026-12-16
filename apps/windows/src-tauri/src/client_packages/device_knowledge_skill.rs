@@ -209,16 +209,23 @@ fn streamed_skill_hash_with_inspection(
     Ok((digest_hex(hash.finalize()), bytes))
 }
 
+/// A pure function of the embedded bundle (about 1.8 MB), so it is hashed
+/// once per process instead of on every status poll of every host.
 fn bundled_device_knowledge_skill_hashes() -> serde_json::Map<String, Value> {
-    DEVICE_KNOWLEDGE_SKILL_FILES
-        .iter()
-        .map(|file| {
-            (
-                file.path.to_string(),
-                Value::String(sha256_hex(file.contents)),
-            )
+    static HASHES: std::sync::OnceLock<serde_json::Map<String, Value>> = std::sync::OnceLock::new();
+    HASHES
+        .get_or_init(|| {
+            DEVICE_KNOWLEDGE_SKILL_FILES
+                .iter()
+                .map(|file| {
+                    (
+                        file.path.to_string(),
+                        Value::String(sha256_hex(file.contents)),
+                    )
+                })
+                .collect()
         })
-        .collect()
+        .clone()
 }
 
 pub(super) fn bundled_device_knowledge_skill_marker() -> Value {
@@ -1487,20 +1494,22 @@ pub(super) fn bionic_device_knowledge_skill_path_in(home: &Path) -> PathBuf {
     current
 }
 
+// Both resolve the home through the one helper every other client path uses:
+// it reads HOME off Windows (and the App Store container home), where a bare
+// USERPROFILE read found nothing and failed every macOS/Linux pairing.
 pub(super) fn bionic_device_knowledge_skill_path() -> Option<PathBuf> {
-    Some(bionic_device_knowledge_skill_path_in(&PathBuf::from(
-        std::env::var_os("USERPROFILE")?,
-    )))
+    super::user_home_directory().map(|home| bionic_device_knowledge_skill_path_in(&home))
 }
 
 pub(super) fn antigravity_device_knowledge_skill_path() -> Option<PathBuf> {
-    std::env::var_os("USERPROFILE").map(|home| {
-        PathBuf::from(home)
-            .join(".gemini")
-            .join("config")
-            .join("skills")
-            .join(DEVICE_KNOWLEDGE_SKILL_NAME)
-    })
+    super::user_home_directory().map(|home| antigravity_device_knowledge_skill_path_in(&home))
+}
+
+fn antigravity_device_knowledge_skill_path_in(home: &Path) -> PathBuf {
+    home.join(".gemini")
+        .join("config")
+        .join("skills")
+        .join(DEVICE_KNOWLEDGE_SKILL_NAME)
 }
 
 /// Backups are kept per host.  A shared root would let a ChatGPT unpair restore

@@ -37,6 +37,38 @@ function successfulProtocolHost(observe) {
 const here = dirname(fileURLToPath(import.meta.url));
 const pwsh = process.platform === "win32" ? resolvePowerShell7() : null;
 
+test("native process environment helpers preserve absent, empty and exact values", { skip: process.platform !== "win32" }, () => {
+  const result = spawnSync(pwsh, ["-NoProfile", "-NonInteractive", "-File",
+    join(here, "windows-process-environment-exact.test.ps1"),
+    "-HelperPath", join(here, "windows-build-process-owner.ps1")],
+  { encoding: "utf8", timeout: 30_000, windowsHide: true });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+  assert.match(result.stdout, /Exact process environment read\/write tests passed\./);
+});
+
+test("build owner admission query observes a reservation until it is released", { skip: process.platform !== "win32" }, () => {
+  const script = String.raw`
+    $ErrorActionPreference = 'Stop'
+    & (Join-Path (Get-Location) 'scripts/windows-build-process-owner.ps1') -Action Inspect -ProcessId $PID -LoadOnly
+    $key = Join-Path ([IO.Path]::GetTempPath()) ('qc-admission-query-' + [guid]::NewGuid().ToString('N'))
+    if ([QcOwnedProcess.BuildJob]::HasAdmission($key)) { throw 'A new key unexpectedly has an admission.' }
+    [QcOwnedProcess.BuildJob]::Reserve($key)
+    try {
+      if (-not [QcOwnedProcess.BuildJob]::HasAdmission($key)) { throw 'A reserved key was not observable.' }
+      [QcOwnedProcess.BuildJob]::ReleaseUndispatched($key)
+      if ([QcOwnedProcess.BuildJob]::HasAdmission($key)) { throw 'A released key still has an admission.' }
+    } finally {
+      [QcOwnedProcess.BuildJob]::ReleaseUndispatched($key)
+    }
+  `;
+  const result = spawnSync(pwsh, ["-NoProfile", "-NonInteractive", "-Command", script], {
+    cwd: join(here, ".."), encoding: "utf8", timeout: 30_000, windowsHide: true,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+});
+
 test("Node original admission proves exact native membership and rejects the unrelated observer", { skip: process.platform !== "win32" }, async () => {
   const root = await mkdtemp(join(tmpdir(), "qc-node-original-admission-"));
   const checker = join(here, "windows-owned-admission.ps1");
@@ -672,6 +704,32 @@ test("actual caller-lifetime commands preserve streamed output and nonzero outco
     assert.deepEqual(result, { code, retirementAcknowledged: true });
     assert.equal(stdout, "x".repeat(131072)); assert.equal(retainedWindowsProducerCount(), 0);
   }
+});
+
+test("actual owned command streams a megabyte of output without per-chunk throttling, byte-exact", { skip: process.platform !== "win32" }, async () => {
+  // The relay used to sleep unconditionally after every 4 KiB chunk per stream,
+  // capping throughput; measured on a slow Windows host 1 MiB took 134 s
+  // before and 22 s after. It must now drain while data is available. The bound
+  // is deliberately loose (start-up is a few seconds to a minute on a loaded host).
+  const lineLength = 1009; // 16 * 63 + 1
+  const total = lineLength * 1038; // about 1 MiB
+  const { createHash } = await import("node:crypto");
+  const expected = createHash("sha256");
+  const actual = createHash("sha256");
+  const line = "0123456789abcdef".repeat(63) + "\n"; // 1 KiB, ASCII
+  for (let written = 0; written < total; written += line.length) expected.update(line);
+  let received = 0;
+  const started = Date.now();
+  const result = await runOwnedWindowsCommand({
+    command: process.execPath,
+    arguments: ["-e", `const l=${JSON.stringify(line)};let n=${total};function w(){while(n>0){n-=l.length;if(!process.stdout.write(l)){process.stdout.once('drain',w);return;}}}w();`],
+    cwd: process.cwd(), timeoutMilliseconds: 120_000,
+  }, { onStdout(value) { received += Buffer.byteLength(value); actual.update(value); } });
+  const elapsed = Date.now() - started;
+  assert.deepEqual(result, { code: 0, retirementAcknowledged: true });
+  assert.equal(received, total);
+  assert.equal(actual.digest("hex"), expected.digest("hex"), "output is byte-exact and in order");
+  assert.ok(elapsed < 100_000, `1 MiB took ${elapsed} ms; the relay is throttling output`);
 });
 
 for (const fixture of [

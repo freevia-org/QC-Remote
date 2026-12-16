@@ -28,9 +28,9 @@ import {
 } from './verify-third-party-notices.mjs';
 
 test('the shipped broker inventory includes every native dependency graph', () => {
+  const brokerRoots = SHIPPED_CARGO_ROOTS.filter(({ manifest }) => manifest === 'services/device-broker/Cargo.toml');
   assert.deepEqual(
-    SHIPPED_CARGO_ROOTS.filter(({ manifest }) => manifest === 'services/device-broker/Cargo.toml')
-      .map(({ target }) => target).sort(),
+    brokerRoots.map(({ target }) => target).sort(),
     [
       'aarch64-apple-darwin',
       'x86_64-apple-darwin',
@@ -38,6 +38,22 @@ test('the shipped broker inventory includes every native dependency graph', () =
       'x86_64-unknown-linux-gnu',
     ],
   );
+  assert.equal(
+    brokerRoots.find(({ target }) => target === 'x86_64-unknown-linux-gnu')?.features,
+    'linux-tray',
+    'the shipped Linux broker enables the feature that pulls in ksni and zbus',
+  );
+});
+
+test('the shipped Linux broker feature graph contains KSNI', () => {
+  const manifest = path.resolve('services/device-broker/Cargo.toml');
+  const metadata = JSON.parse(execFileSync('cargo', [
+    'metadata', '--format-version', '1', '--locked', '--manifest-path', manifest,
+    '--filter-platform', 'x86_64-unknown-linux-gnu', '--features', 'linux-tray',
+  ], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }));
+  const shipped = shippedCargoPackages(metadata, manifest);
+  assert.ok(shipped.has('ksni@0.3.7'), 'linux-tray must include the broker’s shipped ksni dependency');
+  assert.ok(shipped.has('crossbeam-utils@0.8.23'), 'the Linux tray feature graph must include KSNI’s locked crossbeam-utils dependency');
 });
 
 test('the shipped desktop inventory enables the resident host for every platform', () => {
@@ -113,6 +129,46 @@ test('the shipped Cargo set follows normal and build edges from the root, never 
   assert.deepEqual([...shippedCargoPackages(metadata, root).keys()].sort(), ['cc@1.4.7', 'serde@1.0.0']);
 });
 
+test('the explicitly pinned glib vendor path remains a third-party shipped crate', () => {
+  const root = path.resolve('apps/windows/src-tauri/Cargo.toml');
+  const vendorManifest = path.resolve('apps/windows/src-tauri/vendor/glib-0.18.5/Cargo.toml');
+  const metadata = {
+    packages: [
+      { id: 'qc-remote', name: 'qc-remote', version: '1.0.10', source: null, manifest_path: root },
+      { id: 'glib', name: 'glib', version: '0.18.5', source: null, license: 'MIT', manifest_path: vendorManifest },
+      { id: 'local', name: 'local', version: '1.0.0', source: null, license: 'MIT', manifest_path: path.resolve('packages/local/Cargo.toml') },
+      { id: 'wrong-glib', name: 'glib', version: '0.18.5', source: null, license: 'MIT', manifest_path: path.resolve('packages/glib/Cargo.toml') },
+    ],
+    resolve: { nodes: [{ id: 'qc-remote', deps: [
+      { pkg: 'glib', dep_kinds: [{ kind: null }] },
+      { pkg: 'local', dep_kinds: [{ kind: null }] },
+      { pkg: 'wrong-glib', dep_kinds: [{ kind: null }] },
+    ] }] },
+  };
+  assert.deepEqual([...shippedCargoPackages(metadata, root).keys()], ['glib@0.18.5']);
+});
+
+test('the pinned GTK macro replacements remain third-party shipped crates', () => {
+  const root = path.resolve('apps/windows/src-tauri/Cargo.toml');
+  const glibMacros = path.resolve('apps/windows/src-tauri/vendor/glib-macros-0.18.5/Cargo.toml');
+  const gtk3Macros = path.resolve('apps/windows/src-tauri/vendor/gtk3-macros-0.18.2/Cargo.toml');
+  const wrongPath = path.resolve('packages/first-party/Cargo.toml');
+  const metadata = {
+    packages: [
+      { id: 'qc-remote', name: 'qc-remote', version: '1.0.13', source: null, manifest_path: root },
+      { id: 'glib-macros', name: 'glib-macros', version: '0.18.5', source: null, license: 'MIT', manifest_path: glibMacros },
+      { id: 'gtk3-macros', name: 'gtk3-macros', version: '0.18.2', source: null, license: 'MIT', manifest_path: gtk3Macros },
+      { id: 'wrong-glib-macros', name: 'glib-macros', version: '0.18.5', source: null, license: 'MIT', manifest_path: wrongPath },
+    ],
+    resolve: { nodes: [{ id: 'qc-remote', deps: [
+      { pkg: 'glib-macros', dep_kinds: [{ kind: 'build' }] },
+      { pkg: 'gtk3-macros', dep_kinds: [{ kind: 'build' }] },
+      { pkg: 'wrong-glib-macros', dep_kinds: [{ kind: 'build' }] },
+    ] }] },
+  };
+  assert.deepEqual([...shippedCargoPackages(metadata, root).keys()].sort(), ['glib-macros@0.18.5', 'gtk3-macros@0.18.2']);
+});
+
 const shippedFixture = () => ({
   cargo: new Map([['syn@3.0.6', { name: 'syn', version: '3.0.6', license: 'MIT OR Apache-2.0' }]]),
   npm: new Map([['react@19.3.0', { name: 'react', version: '19.3.0', license: 'MIT' }]]),
@@ -177,6 +233,13 @@ test('the source offer lists exactly the shipped copyleft components at their ex
   const extra = offer([`| cargo:cssparser@0.36.0 | ${archive('cssparser', '0.36.0')} | x |`, `| npm:sharp@0.35.5 | x | y |`]);
   assert.ok(sourceOfferErrors(offerInventory, extra).some((error) => error.includes('npm:sharp@0.35.5, which legal/THIRD_PARTY-LICENSE-INVENTORY.json does not record')));
   assert.ok(sourceOfferErrors(offerInventory, good.replace('Selection rule', 'Rule')).some((error) => error.includes('selection rule')));
+});
+
+test('the source offer gate also covers EPL, CDDL, EUPL, OSL and CeCILL components', () => {
+  for (const license of ['EPL-2.0', 'CDDL-1.1', 'EUPL-1.2', 'OSL-3.0', 'CECILL-2.1', 'MPL-1.1']) {
+    const inventory = { components: [component('gradle', 'org.example:thing', '1.0', license)], sourceAvailabilityNotice: [] };
+    assert.ok(sourceOfferErrors(inventory, offer([])).some((error) => error.includes('copyleft components are') && error.includes('org.example:thing')), license);
+  }
 });
 
 test('license-text digests verify bundled bodies and reject changed or missing text', () => {
@@ -244,22 +307,26 @@ test('the notices file separates shipped components from development tooling and
 });
 
 // The two licence-text bundles carry upstream licence files byte for byte,
-// trailing blanks included, and each record's SHA-256 pins its source, so
-// .gitattributes exempts exactly those two paths from the blank-at-eol check
-// that `git diff --check` applies. Every
-// other file, the neighbouring legal documents and a same-named file elsewhere
-// included, stays checked.
-test('only the two licence-text bundles are exempt from the trailing-blank whitespace check', () => {
+// trailing blanks included, and each record's SHA-256 pins its source. The
+// vendored GLib LICENSE is likewise pinned through its published crate archive
+// checksum. .gitattributes exempts exactly these three paths; other files,
+// neighbouring legal documents and same-named files elsewhere remain checked.
+test('only the pinned upstream licence paths are exempt from trailing-blank checks', () => {
   const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const root = mkdtempSync(path.join(os.tmpdir(), 'qc-licence-whitespace-'));
   const git = (...args) => execFileSync('git', ['-C', root, '-c', 'core.autocrlf=false', '-c', 'core.whitespace=blank-at-eol,space-before-tab,blank-at-eof', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  const exempt = ['legal/THIRD_PARTY-LICENSE-TEXTS.txt', 'skills/qc-device-knowledge/legal/THIRD_PARTY-LICENSE-TEXTS.txt'];
+  const exempt = [
+    'legal/THIRD_PARTY-LICENSE-TEXTS.txt',
+    'skills/qc-device-knowledge/legal/THIRD_PARTY-LICENSE-TEXTS.txt',
+    'apps/windows/src-tauri/vendor/glib-0.18.5/LICENSE',
+  ];
   const checked = [
     'src/main.rs',
     'legal/THIRD_PARTY-SOURCE-OFFER.md',
     'THIRD_PARTY-NOTICES.md',
     'other/legal/THIRD_PARTY-LICENSE-TEXTS.txt',
     'skills/other-skill/legal/THIRD_PARTY-LICENSE-TEXTS.txt',
+    'other/apps/windows/src-tauri/vendor/glib-0.18.5/LICENSE',
   ];
   try {
     git('init', '-q');
@@ -273,7 +340,7 @@ test('only the two licence-text bundles are exempt from the trailing-blank white
     git('add', '-A');
     git('commit', '-q', '-m', 'base');
     git('branch', 'base');
-    for (const file of [...exempt, ...checked]) writeFileSync(path.join(root, file), 'first line\n(C) 2024 Upstream Authors \n');
+    for (const file of [...exempt, ...checked]) writeFileSync(path.join(root, file), 'first line\n(C) 2024 Upstream Authors \n\n');
     git('commit', '-q', '-a', '-m', 'trailing blanks');
     let report = '';
     try {

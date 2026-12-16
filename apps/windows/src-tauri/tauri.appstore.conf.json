@@ -17,6 +17,7 @@
     "macOS": {
       "minimumSystemVersion": "13.0",
       "entitlements": "macos/store-app.entitlements",
+      "infoPlist": "macos/store-export-compliance.plist",
       "signingIdentity": "-",
       "files": {
         "Library/LoginItems/QC Remote Login.app": "../../../.artifacts/builds/store/QC Remote Login.app",
@@ -32,7 +33,7 @@
         "Resources/legal/LICENSE-APACHE.txt": "../../../LICENSE-APACHE",
         "Resources/release-version.json": "../../../release-version.json"
       },
-      "bundleVersion": "203"
+      "bundleVersion": "211"
     },
     "longDescription": "Independent, unofficial macOS controller for compatible Quad Cortex hardware, with a standalone device broker and optional remote access. Not affiliated with or endorsed by Neural DSP Technologies Oy."
   }

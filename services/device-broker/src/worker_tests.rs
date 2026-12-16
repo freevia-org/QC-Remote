@@ -3023,6 +3023,104 @@ fn backup_traffic_defers_the_idle_keepalive_deadline() {
     assert!(session.keepalive_due(2 + quadcortex::profile::KEEPALIVE_INTERVAL_MS));
 }
 
+/// RC-20: a long tap waits longer than the keepalive interval on the thread
+/// that sends the keepalive. The wait must run its service step often enough
+/// that the keepalive goes out on its own clock, not after the hold.
+#[test]
+fn a_paced_wait_longer_than_the_keepalive_interval_still_sends_the_keepalive_on_time() {
+    let mut session = TransportRuntime::new(0);
+    session.transport_opened(0);
+    session.handshake_completed(1, true);
+    session.keepalive_sent(0);
+    let start = Instant::now();
+    let mut sent_at = Vec::new();
+    let hold = Duration::from_millis(quadcortex::profile::REMOTE_HOLD_INTERVAL_MS);
+    assert!(hold > Duration::from_millis(quadcortex::profile::KEEPALIVE_INTERVAL_MS));
+    pause_servicing(hold, || {
+        let now = start.elapsed();
+        if session.take_keepalive(now.as_millis() as u64).is_some() {
+            sent_at.push(now);
+        }
+    });
+    assert!(
+        start.elapsed() >= hold,
+        "the wait still lasts the whole hold"
+    );
+    let keepalive = Duration::from_millis(quadcortex::profile::KEEPALIVE_INTERVAL_MS);
+    assert_eq!(sent_at.len(), 1, "{sent_at:?}");
+    assert!(
+        sent_at[0] >= keepalive && sent_at[0] < keepalive + Duration::from_millis(150),
+        "the keepalive went out at {:?}, not within a slice of its due time",
+        sent_at[0]
+    );
+}
+
+/// DB-3: the worker records `error` with a plain status write that publishes
+/// no state frame, so a wait that only woke on frames ran its whole timeout.
+#[test]
+fn a_ready_wait_notices_an_error_phase_without_waiting_for_a_state_frame() {
+    let controller = Arc::new(DeviceController::start_disconnected().unwrap());
+    let writer = Arc::clone(&controller);
+    let flip = thread::spawn(move || {
+        thread::sleep(Duration::from_millis(50));
+        writer.hold_status_lock_for_test().phase = "error".into();
+    });
+    let started = Instant::now();
+    let status = controller.wait_for_ready(Duration::from_secs(10));
+    flip.join().unwrap();
+    assert_eq!(status.phase, "error");
+    assert!(
+        started.elapsed() < Duration::from_secs(2),
+        "the wait ran {:?} of its 10 s timeout",
+        started.elapsed()
+    );
+
+    // A wait that reaches ready the same way, and one that times out, both
+    // still answer.
+    controller.hold_status_lock_for_test().phase = "ready".into();
+    assert_eq!(
+        controller.wait_for_ready(Duration::from_secs(10)).phase,
+        "ready"
+    );
+    controller.hold_status_lock_for_test().phase = "searching".into();
+    let started = Instant::now();
+    assert_eq!(
+        controller.wait_for_ready(Duration::from_millis(250)).phase,
+        "searching"
+    );
+    assert!(started.elapsed() >= Duration::from_millis(250));
+}
+
+/// DB-16: the device worker wakes the decoder once per inbound state message.
+/// A decoder that stops consuming must never park the device thread.
+#[test]
+fn waking_a_decoder_that_stopped_consuming_never_blocks_the_device_thread() {
+    let (sender, receiver) = mpsc::sync_channel::<StateDecoderCommand>(2);
+    let started = Instant::now();
+    for _ in 0..10_000 {
+        wake_decoder(&sender, StateDecoderCommand::StateWake)
+            .expect("a full queue is not an error");
+    }
+    assert!(
+        started.elapsed() < Duration::from_secs(5),
+        "wakes waited on a full queue: {:?}",
+        started.elapsed()
+    );
+    // Exactly the queue's capacity is pending; the rest were coalesced.
+    assert!(matches!(
+        receiver.try_recv(),
+        Ok(StateDecoderCommand::StateWake)
+    ));
+    assert!(matches!(
+        receiver.try_recv(),
+        Ok(StateDecoderCommand::StateWake)
+    ));
+    assert!(receiver.try_recv().is_err());
+    // A decoder that has gone away is still reported.
+    drop(receiver);
+    assert!(wake_decoder(&sender, StateDecoderCommand::StateWake).is_err());
+}
+
 #[test]
 fn an_abandoned_session_reports_to_the_backup_caller() {
     let (_owner, backup, receiver) = started_backup(Duration::from_secs(600));

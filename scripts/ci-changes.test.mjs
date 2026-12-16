@@ -34,12 +34,19 @@ function declaredEvents(text) {
   return events;
 }
 
-test('all workflow files run only on explicit manual dispatch', () => {
+test('every workflow is manual-only (workflow_dispatch), with no automatic trigger', () => {
   const files = readdirSync(path.join(root, '.github', 'workflows')).filter((name) => /\.ya?ml$/.test(name));
   assert.ok(files.length > 0, 'workflow files must exist');
   for (const name of files) {
-    assert.deepEqual(declaredEvents(workflow(name)), ['workflow_dispatch'], `${name} must not run automatically`);
+    assert.deepEqual(declaredEvents(workflow(name)), ['workflow_dispatch'], `${name} has an unexpected trigger`);
   }
+});
+
+test('the Linux asset signer is dispatched for an existing tag and refuses draft releases', () => {
+  const text = workflow('sign-linux-release-assets.yml');
+  assert.match(text, /^    if: github\.event_name != 'release' \|\| github\.event\.release\.draft == false$/m);
+  assert.match(text, /\.isDraft' release\.json\)" != "false"/);
+  assert.match(text, /Refusing to sign a draft release\./);
 });
 
 test('qc-ui source, docs and root markdown are safe', () => {
@@ -167,9 +174,9 @@ test('iOS and macOS build workflows are manual-only without stale path filters',
   }
 });
 
-test('manual macOS builds run every lane on the local Apple Silicon runner', () => {
+test('manual macOS builds run every lane on the GitHub-hosted Apple Silicon runner', () => {
   const text = workflow('macos-build.yml');
-  assert.match(text, /^ {4}runs-on: qc-remote-macmini$/m);
+  assert.match(text, /^ {4}runs-on: macos-15$/m);
   assert.doesNotMatch(text, /macos-\d+-intel/);
   const matrix = text.match(/^ {8}include: \$\{\{ fromJSON\(github\.event_name == 'pull_request' && '(.*?)' \|\| '(.*?)'\) \}\}$/m);
   assert.ok(matrix, 'the workflow must keep the complete non-PR matrix for manual dispatch');
@@ -206,7 +213,7 @@ test('macOS, iOS and Linux broker build caches are saved from master only', () =
   }
 });
 
-test('Linux checks use the local runner and release requires the hosted AppArmor probe', () => {
+test('Linux checks use GitHub-hosted runners and release requires the hosted AppArmor probe', () => {
   const text = workflow('linux-broker.yml');
   const release = text.slice(text.indexOf('\n  linux-preview-release:'));
   assert.doesNotMatch(release, /^    needs:/m, 'the release job must not re-run the two check jobs');
@@ -217,9 +224,11 @@ test('Linux checks use the local runner and release requires the hosted AppArmor
   assert.match(release, /^ {4}runs-on: ubuntu-24\.04$/m);
   assert.match(release, /^      checks: read$/m);
   assert.match(release, /Swatinem\/rust-cache@[0-9a-f]{40} # v[\d.]+\n\s+with:\n\s+workspaces: apps\/windows\/src-tauri -> target/);
+  assert.match(release, /"GLib backport in optimized mode"/);
   for (const [job, name] of [
     ['native-linux', 'Headless broker on native Linux'],
     ['linux-desktop-host', 'Linux Tauri host and resident tray'],
+    ['linux-glib-release', 'GLib backport in optimized mode'],
   ]) {
     const start = text.indexOf(`\n  ${job}:\n`) + 1;
     assert.ok(start > 0, job);
@@ -228,10 +237,10 @@ test('Linux checks use the local runner and release requires the hosted AppArmor
     const body = end === -1 ? rest : rest.slice(0, end + 1);
     assert.ok(body.startsWith(`  ${job}:\n    name: ${name}\n`), job);
     assert.match(body, /^    if: \$\{\{ !cancelled\(\) && !inputs\.build_linux_draft \}\}$/m, job);
-    assert.match(body, /^    runs-on: qc-remote-i5-linux$/m, job);
-    assert.match(body, /^      - name: Verify preinstalled /m, job);
+    assert.match(body, /^    runs-on: ubuntu-24\.04$/m, job);
+    assert.match(body, /^      - name: Install /m, job);
     assert.match(body, /dpkg-query -W/);
-    assert.doesNotMatch(body, /apt-get/);
+    assert.match(body, /apt-get -o Acquire::Retries=3 install/);
   }
   assert.doesNotMatch(text, /^  changes:\s*$/m, 'manual-only workflow does not need the PR path classifier');
   const probe = text.slice(text.indexOf('\n  linux-tray-startup-probe:\n'), text.indexOf('\n  linux-desktop-host:\n'));
@@ -240,7 +249,7 @@ test('Linux checks use the local runner and release requires the hosted AppArmor
   assert.match(probe, /^    runs-on: ubuntu-24\.04$/m);
   assert.match(probe, /actions\/download-artifact@[0-9a-f]{40} # v[\d.]+/);
   assert.match(probe, /scripts\/run-linux-tray-probe\.py/);
-  assert.match(probe, /sudo apt-get install/);
+  assert.match(probe, /sudo apt-get -o Acquire::Retries=3 install/);
 });
 
 test('manual CI dispatch includes native, TypeScript and cloud jobs', () => {
@@ -266,7 +275,7 @@ test('manual CI dispatch includes native, TypeScript and cloud jobs', () => {
   const cloudRelay = bodyOf('cloud-relay');
   assert.match(cloudRelay, /github\.event_name == 'workflow_dispatch'/);
   assert.match(cloudRelay, /github\.ref == 'refs\/heads\/master'/);
-  assert.match(cloudRelay, /^    runs-on: qc-remote-i5-linux$/m);
+  assert.match(cloudRelay, /^    runs-on: \$\{\{ fromJSON\(needs\.pick-runners\.outputs\.runners \|\| '\{\}'\)\['cloud-relay'\] \|\| 'ubuntu-latest' \}\}$/m);
   assert.match(cloudRelay, /DRY-RUN PLACEHOLDER/);
   assert.match(cloudRelay, /CLOUDFLARE_API_TOKEN: ''/);
   assert.doesNotMatch(cloudRelay, /secrets\.QCRC_OAUTH_KV_NAMESPACE_ID/);
@@ -558,7 +567,7 @@ test('Windows CI keeps Cargo output on its persistent runner, and caches only on
     const rest = ci.slice(start);
     const end = rest.slice(1).search(/^ {2}[a-z][a-z0-9-]*:\s*$/m);
     const body = end === -1 ? rest : rest.slice(0, end + 1);
-    assert.match(body, /^ {4}runs-on: qc-remote-i5-windows$/m, job);
+    assert.match(body, new RegExp(`^ {4}runs-on: \\$\\{\\{ fromJSON\\(needs\\.pick-runners\\.outputs\\.runners \\|\\| '\\{\\}'\\)\\['${job}'\\] \\|\\| 'windows-latest' \\}\\}$`, 'm'), job);
     assert.match(body, /Join-Path \$env:RUNNER_TOOL_CACHE 'qc-remote-cargo-target\/[a-z0-9.-]+'/, job);
     assert.match(body, /if: \$\{\{ runner\.environment == 'self-hosted' \}\}\n {8}shell: pwsh/, job);
     assert.match(body, /"CARGO_TARGET_DIR=\$dir" >> \$env:GITHUB_ENV/, job);
@@ -566,27 +575,124 @@ test('Windows CI keeps Cargo output on its persistent runner, and caches only on
   }
 });
 
-test('CI remains manually dispatched and keeps runner selection explicit', () => {
+test('CI remains manually dispatched and picks local or hosted runners per job', () => {
   const ci = workflow('ci.yml');
   const triggerStart = ci.indexOf('\non:');
   assert.ok(triggerStart >= 0, 'workflow trigger declaration exists');
   const jobsStart = ci.indexOf('\njobs:');
   assert.ok(jobsStart > triggerStart, 'jobs follow workflow triggers');
   const triggers = ci.slice(triggerStart + 1, jobsStart);
-  assert.match(triggers, /^on:\n  workflow_dispatch:\s*$/m);
+  assert.match(triggers, /^on:\n  workflow_dispatch:\n    inputs:\n      runner:\n        description: [^\n]+\n        type: choice\n        options: \[auto, local, hosted\]\n        default: auto\s*$/m);
   assert.doesNotMatch(triggers, /^  (?:push|pull_request|schedule):/m);
-  assert.doesNotMatch(ci, /pick-runners/);
+  assert.doesNotMatch(ci, /use_github_hosted/);
+  assert.match(ci, /^  group: ci-\$\{\{ github\.workflow \}\}-\$\{\{ github\.ref \}\}-\$\{\{ inputs\.runner \|\| 'auto' \}\}$/m);
+  const pick = ci.slice(ci.indexOf('\n  pick-runners:\n'), ci.indexOf('\n  changes:\n'));
+  assert.match(pick, /^    runs-on: ubuntu-24\.04$/m, 'the picker itself never waits for a local runner');
+  assert.match(pick, /uses: \.\/\.github\/actions\/pick-runners/);
+  assert.match(pick, /mode: \$\{\{ inputs\.runner \|\| 'auto' \}\}/);
+  assert.match(pick, /status-token: \$\{\{ secrets\.QC_RUNNER_STATUS_TOKEN \}\}/);
+  // The slowest job gets a free local runner first.
+  const pools = [...pick.slice(pick.indexOf('pools: |')).matchAll(/^ {12}(\S.*)$/gm)].map((match) => match[1]);
+  assert.match(pools[0], /^rust-windows-app-tests qc-remote-i5-windows windows-latest$/);
+  const jobsText = ci.slice(ci.indexOf('\njobs:\n') + 7);
+  const jobs = [...jobsText.matchAll(/^ {2}([a-z][a-z0-9-]*):\s*$/gm)].map((match) => match[1]);
+  for (const job of jobs.filter((name) => !['pick-runners', 'changes', 'rust-windows-app', 'ci-result'].includes(name))) {
+    assert.ok(pools.some((line) => line.includes(`'${job} `) || line.startsWith(`${job} `)), `${job} has a runner pool`);
+    const body = jobsText.slice(jobsText.indexOf(`\n  ${job}:\n`) + 1).split(/\n(?=  [a-z][a-z0-9-]*:\n)/)[0];
+    assert.match(body, /^    needs: (?:\[changes, pick-runners\]|pick-runners)$/m, job);
+    assert.ok(body.includes(`runs-on: \${{ fromJSON(needs.pick-runners.outputs.runners || '{}')['${job}'] || '`), job);
+  }
 });
 
-test('short CI orchestration jobs on the staged runner have bounded timeouts', () => {
+test('short CI orchestration jobs run hosted with bounded timeouts', () => {
   const ci = workflow('ci.yml');
-  for (const job of ['changes', 'ci-result']) {
+  for (const job of ['changes', 'rust-windows-app', 'ci-result']) {
     const start = ci.indexOf(`\n  ${job}:\n`) + 1;
     assert.ok(start > 0, job);
     const rest = ci.slice(start);
     const end = rest.slice(1).search(/^ {2}[a-z][a-z0-9-]*:\s*$/m);
     const body = end === -1 ? rest : rest.slice(0, end + 1);
-    assert.match(body, /^ {4}runs-on: qc-remote-i5-linux$/m, job);
+    assert.match(body, /^ {4}runs-on: ubuntu-latest$/m, job);
     assert.match(body, /^ {4}timeout-minutes: 5$/m, job);
   }
+});
+
+test('every workflow with a local runner picks it only when free, with local and hosted overrides', () => {
+  for (const name of ['ci.yml', 'codeql.yml', 'android-store-candidate.yml', 'ios.yml', 'website-sync.yml', 'security-audit.yml']) {
+    const text = workflow(name);
+    assert.match(text, /options: \[auto, local, hosted\]|options:\n {10}- auto\n {10}- local\n {10}- hosted/, name);
+    assert.match(text, /default: auto/, name);
+    assert.match(text, /^  pick-runners:\n/m, name);
+    for (const line of text.split('\n').filter((entry) => /^ {4}runs-on: /.test(entry))) {
+      assert.doesNotMatch(line, /qc-remote-(?:i5|macmini)/, `${name}: ${line.trim()} names a local runner directly`);
+    }
+  }
+  assert.doesNotMatch(workflow('dco.yml'), /^ {4}runs-on: qc-remote/m, 'DCO cannot read the picker secret, so it runs hosted');
+});
+
+// Self-hosted Linux and macOS jobs keep Cargo's output on the runner (the way the
+// Windows jobs do) instead of rebuilding from a GitHub cache that manual dispatch
+// rarely re-saves; GitHub-hosted runners keep restoring the master rust-cache.
+test('self-hosted Cargo jobs keep a persistent target directory and hosted jobs keep rust-cache', () => {
+  const action = readFileSync(path.join(root, '.github', 'actions', 'cargo-target-dir', 'action.yml'), 'utf8');
+  assert.match(action, /if: \$\{\{ runner\.environment == 'self-hosted' \}\}/);
+  assert.match(action, /rm -rf "\$dir"/);
+  assert.match(action, /echo "CARGO_TARGET_DIR=\$dir"/);
+  assert.match(action, /\^\[A-Za-z0-9\._-\]\+\$/);
+
+  const used = (text) => (text.match(/uses: \.\/\.github\/actions\/cargo-target-dir/g) ?? []).length;
+  assert.equal(used(workflow('ci.yml')), 3);
+  assert.equal(used(workflow('linux-broker.yml')), 2);
+  assert.equal(used(workflow('macos-build.yml')), 1);
+
+  // In ci.yml the rust-cache step right after the action is hosted-only.
+  const afterAction =
+    /cargo-target-dir\n {8}with:\n {10}name: [^\n]+\n {6}- uses: Swatinem[^\n]*\n {8}if: \$\{\{ runner\.environment == 'github-hosted' \}\}/g;
+  assert.equal((workflow('ci.yml').match(afterAction) ?? []).length, 3);
+  for (const name of ['macos-build.yml', 'linux-broker.yml']) {
+    for (const step of workflow(name).split('\n      - ')) {
+      if (!step.includes('Swatinem/rust-cache') || step.includes('key: linux-deb-release')) continue;
+      assert.match(step, /runner\.environment == 'github-hosted'/, `${name}: ${step.split('\n')[0]}`);
+    }
+  }
+});
+
+// linux-broker.yml runs only on GitHub-hosted runners, so the self-hosted
+// admission budget guards it once carried were skipped steps that never ran.
+// Its job timeouts are now the real execution bounds.
+test('Linux broker jobs are hosted-only, with no dead self-hosted budget guards and bounded timeouts', () => {
+  const text = workflow('linux-broker.yml');
+  assert.doesNotMatch(text, /-i5-|runner_budget|runner_work_budget/);
+  const jobsText = text.slice(text.indexOf('\njobs:\n') + 7);
+  for (const match of jobsText.matchAll(/^ {2}([a-z][a-z0-9-]*):\n((?: {4}.*\n|\s*\n)*?)(?= {4}steps:)/gm)) {
+    assert.match(match[2], /^ {4}runs-on: ubuntu-24\.04$/m, match[1]);
+    const minutes = Number(match[2].match(/^ {4}timeout-minutes: (\d+)$/m)?.[1]);
+    assert.ok(minutes > 0 && minutes <= 60, `${match[1]} timeout ${minutes}`);
+  }
+});
+
+test('the optimized GLib backport test runs beside the Linux desktop host job, not inside it', () => {
+  const text = workflow('linux-broker.yml');
+  const glibTest = 'cargo +stable test --release --locked --features tray-sidecar,custom-protocol --test glib_variant_iter_backport';
+  const host = text.slice(text.indexOf('\n  linux-desktop-host:\n'), text.indexOf('\n  linux-glib-release:\n'));
+  const glib = text.slice(text.indexOf('\n  linux-glib-release:\n'), text.indexOf('\n  linux-preview-release:\n'));
+  assert.ok(host.length > 0 && glib.length > 0);
+  assert.ok(!host.includes(glibTest), 'the desktop host job no longer builds the release profile');
+  assert.ok(glib.includes(glibTest));
+  assert.doesNotMatch(glib, /^    needs:/m, 'it starts with the other check jobs');
+  assert.match(glib, /npm run build --workspace @qc-remote\/windows/, 'custom-protocol embeds the built frontend');
+  assert.match(glib, /TAURI_CONFIG=/);
+  assert.match(glib, /key: linux-glib-release/);
+});
+
+test('the iOS build uses the Mac mini when it is free and hosted macOS otherwise', () => {
+  const text = workflow('ios.yml');
+  assert.deepEqual(declaredEvents(text), ['workflow_dispatch']);
+  assert.match(text, /^      runner:\n(?: {8}.*\n)*? {8}options: \[auto, local, hosted\]\n {8}default: auto$/m);
+  assert.match(text, /^            build qc-remote-macmini macos-15$/m);
+  assert.match(text, /^    runs-on: \$\{\{ fromJSON\(needs\.pick-runners\.outputs\.runners \|\| '\{\}'\)\['build'\] \|\| 'macos-15' \}\}$/m);
+});
+
+test('the relay job runs the Workers-runtime KV fence suite', () => {
+  assert.match(workflow('ci.yml'), /run: npm run test:workers:kv-proxy --workspace @qc-remote\/cloud/);
 });

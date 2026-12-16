@@ -180,14 +180,14 @@ test('type-only packages are never runtime dependencies', () => {
 });
 
 test('the Capacitor CLI stays on a release without the xcode dependency chain', () => {
-  // @capacitor/cli 8.5 depends on `xcode`, which brings an old `uuid` (^7)
-  // and `simple-plist`; that chain was removed from the lock as vulnerable.
-  // 8.4.3 does not depend on `xcode`, so the CLI is pinned exactly while @capacitor/core and
-  // @capacitor/android float on ^8.5. Lift the pin only to a CLI release whose
-  // locked entry below no longer depends on `xcode`.
+  // Keep the CLI on 8.4.3: later 8.x releases add `xcode`, which brings the
+  // previously removed uuid@7/simple-plist chain. The CLI's tar dependency is
+  // narrowly overridden to the tar 8 security floor; assert the lock resolves
+  // that override rather than only trusting the manifest declaration.
   const spec = readJson('apps/android/package.json').devDependencies['@capacitor/cli'];
   assert.match(spec, /^\d+\.\d+\.\d+$/, '@capacitor/cli must stay an exact version');
   assert.equal(readJson('apps/ios/package.json').devDependencies['@capacitor/cli'], spec);
+  assert.equal(readJson('package.json').overrides['@capacitor/cli'].tar, '8.0.4');
   const lockedCopies = Object.entries(lock.packages)
     .filter(([path]) => path === 'node_modules/@capacitor/cli' || path.endsWith('/node_modules/@capacitor/cli'))
     .map(([, entry]) => entry);
@@ -196,6 +196,14 @@ test('the Capacitor CLI stays on a release without the xcode dependency chain', 
     assert.equal(locked.version, spec, `@capacitor/cli ${locked.version} does not match ${spec}`);
     assert.ok(!('xcode' in (locked.dependencies ?? {})), `@capacitor/cli ${locked.version} depends on xcode`);
   }
+  assert.equal(lock.packages['node_modules/tar']?.version, '8.0.4', 'the lockfile does not apply the CLI tar security override');
+  const crossSpawnVersions = Object.entries(lock.packages)
+    .filter(([path]) => path === 'node_modules/cross-spawn' || path.endsWith('/node_modules/cross-spawn'))
+    .map(([, entry]) => entry.version);
+  assert.ok(crossSpawnVersions.length > 0, 'cross-spawn is missing from the lockfile');
+  assert.ok(crossSpawnVersions.every((version) => version === '7.1.2'), `vulnerable cross-spawn version in lockfile: ${crossSpawnVersions.join(', ')}`);
+  assert.equal(readJson('package.json').overrides.ws, '8.23.0');
+  assert.equal(lock.packages['node_modules/ws']?.version, '8.23.0', 'the Cloudflare workspace lockfile does not apply the ws security override');
   assert.ok(!lock.packages['node_modules/xcode'], 'xcode is in the lockfile');
 });
 
@@ -210,4 +218,26 @@ test('the declared Node minimum runs the test scripts', () => {
   const [major, minor] = [Number(minimum[1]), Number(minimum[2] ?? 0)];
   assert.ok(major > 22 || (major === 22 && minor >= 6), `engines.node ${rootPackage.engines.node} is below 22.6`);
   assert.equal(lock.packages[''].engines?.node, rootPackage.engines.node, 'package-lock.json root engines is stale');
+});
+
+// The signed Play bundle is built by android-store-candidate.yml, which repeats
+// the Android toolchain steps of ci.yml. Neither copy may drift from the other.
+test('the Android store-candidate workflow installs exactly the toolchain CI validates', () => {
+  const store = read('.github/workflows/android-store-candidate.yml');
+  for (const [pattern, what] of [
+    [/cargo install cargo-ndk --version (\S+) --locked/.source, 'cargo-ndk version'],
+    [/(sdkmanager "platforms;[^\n]+)/.source, 'sdkmanager line'],
+    [/java-version: '(\d+)'/.source, 'java-version'],
+    [/rustup target add ([^\n]+)|targets: ([a-z0-9_, -]+android[a-z0-9_, -]*)/.source, 'Rust Android targets'],
+  ]) {
+    const regex = new RegExp(pattern, 'g');
+    const values = (text) => [...text.matchAll(regex)].map((match) => (match[1] ?? match[2]).trim());
+    const inStore = values(store);
+    assert.ok(inStore.length > 0, `store candidate has no ${what}`);
+    assert.deepEqual([...new Set(inStore)], [...new Set(values(ci))], `${what} differs between ci.yml and android-store-candidate.yml`);
+  }
+  assert.equal(
+    single(/ndk;(\d+\.\d+\.\d+)/.source, store, 'store-candidate NDK package'),
+    single(/ndk;(\d+\.\d+\.\d+)/.source, ci, 'CI NDK package'),
+  );
 });

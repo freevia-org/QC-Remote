@@ -15,7 +15,7 @@ pub use model_preset_catalog::{
 pub(super) use projection::*;
 
 use crate::commands::DeviceOperation;
-use crate::compression::{maybe_gunzip, InflateError};
+use crate::compression::{maybe_gunzip_borrowed, InflateError};
 pub use crate::generated_payloads::{
     BlockDetails, BlockParameter, BulkOperationState, BypassExpression, BypassUpdate,
     CpuColumnLoad, FootswitchState, GridBlock, GridRoute, IoPortState, MidiOutMessage,
@@ -370,7 +370,7 @@ pub struct PresetFolderListing {
 /// Consumers must apply action semantics before treating its records as state.
 pub fn decode_file_message(payload: &[u8]) -> Result<pa::FileMessage, StateDecodeError> {
     validate_wire_payload(profile::MESSAGE_TYPE_FILE, payload)?;
-    let decoded = maybe_gunzip(payload)?;
+    let decoded = maybe_gunzip_borrowed(payload)?;
     decode::<pa::FileMessage>(profile::MESSAGE_TYPE_FILE, &decoded)
 }
 
@@ -1051,6 +1051,9 @@ pub struct StateDecoder {
     licenses_enabled: Option<bool>,
     licenses_deactivated: Option<bool>,
     parameter_overrides: HashMap<(u32, u32, u32), f64>,
+    // A sparse value observed in another scene makes the original full-preset
+    // value unsafe to reuse until a new full preset is received.
+    stale_parameters: HashSet<(u32, u32, u32)>,
     metadata_observations: PresetMetadataObservations,
     // Projection evidence only: at most the 4x8 Grid addresses and eight
     // relevant scene values per address, witnessed by the retained model id.
@@ -1067,6 +1070,7 @@ impl StateDecoder {
         self.preset_exact = false;
         self.grid_layout_exact = false;
         self.parameter_overrides.clear();
+        self.stale_parameters.clear();
         self.scene_bypasses.clear();
         self.metadata_observations = Default::default();
         self.state_revision = self.state_revision.saturating_add(1);
@@ -1519,7 +1523,7 @@ impl StateDecoder {
         payload: &[u8],
     ) -> Result<Vec<StateUpdate>, StateDecodeError> {
         validate_wire_payload(message_type, payload)?;
-        let decoded = maybe_gunzip(payload)?;
+        let decoded = maybe_gunzip_borrowed(payload)?;
         let dispatched = match message_type {
             profile::MESSAGE_TYPE_GRID => self.decode_grid(&decoded),
             profile::MESSAGE_TYPE_GRID_MOVE => self.decode_grid_move(&decoded),
@@ -1914,6 +1918,57 @@ impl StateDecoder {
                 model,
             ));
         }
+        // Sparse parameter state is keyed by Grid address, but it belongs to
+        // the model that was observed there. Relocate it from the validated
+        // pre-move snapshot so swaps and cycles cannot consume one another's
+        // entries. Entries for vacated sources and replaced empty destinations
+        // are discarded unless that address is also a destination in the batch.
+        let source_addresses: HashSet<_> = message
+            .r#move
+            .iter()
+            .map(|item| (item.from_row, item.from_col))
+            .collect();
+        let destinations: HashMap<_, _> = message
+            .r#move
+            .iter()
+            .map(|item| ((item.from_row, item.from_col), (item.to_row, item.to_col)))
+            .collect();
+        let empty_destination_addresses: HashSet<_> = message
+            .r#move
+            .iter()
+            .map(|item| (item.to_row, item.to_col))
+            .filter(|destination| !source_addresses.contains(destination))
+            .collect();
+        self.parameter_overrides = std::mem::take(&mut self.parameter_overrides)
+            .into_iter()
+            .filter_map(|((row, column, index), value)| {
+                let address = (row, column);
+                if let Some(&(to_row, to_column)) = destinations.get(&address) {
+                    Some(((to_row, to_column, index), value))
+                } else if source_addresses.contains(&address)
+                    || empty_destination_addresses.contains(&address)
+                {
+                    None
+                } else {
+                    Some(((row, column, index), value))
+                }
+            })
+            .collect();
+        self.stale_parameters = std::mem::take(&mut self.stale_parameters)
+            .into_iter()
+            .filter_map(|(row, column, index)| {
+                let address = (row, column);
+                if let Some(&(to_row, to_column)) = destinations.get(&address) {
+                    Some((to_row, to_column, index))
+                } else if source_addresses.contains(&address)
+                    || empty_destination_addresses.contains(&address)
+                {
+                    None
+                } else {
+                    Some((row, column, index))
+                }
+            })
+            .collect();
         let mut removals: HashMap<usize, Vec<usize>> = HashMap::new();
         for (chain_index, model_index) in empty_destinations {
             removals.entry(chain_index).or_default().push(model_index);
@@ -2110,7 +2165,11 @@ impl StateDecoder {
                 self.parameter_overrides
                     .get(&(row, column, index))
                     .copied()
-                    .or_else(|| normalized_parameter(parameter, self.active_scene, &options)),
+                    .or_else(|| {
+                        (!self.stale_parameters.contains(&(row, column, index)))
+                            .then(|| normalized_parameter(parameter, self.active_scene, &options))
+                            .flatten()
+                    }),
             );
         }
         let category_key = info
@@ -2231,7 +2290,11 @@ impl StateDecoder {
             .parameter_overrides
             .get(&(row, column, index))
             .copied()
-            .or_else(|| normalized_parameter(parameter, self.active_scene, &options))?;
+            .or_else(|| {
+                (!self.stale_parameters.contains(&(row, column, index)))
+                    .then(|| normalized_parameter(parameter, self.active_scene, &options))
+                    .flatten()
+            })?;
         let minimum = spec.map(|item| item.minimum).unwrap_or(0.0);
         let maximum = spec.map(|item| item.maximum).unwrap_or(1.0);
         let units = spec.map(|item| item.units.clone()).unwrap_or_default();
@@ -2362,7 +2425,11 @@ impl StateDecoder {
                 self.parameter_overrides
                     .get(&(row, column, index))
                     .copied()
-                    .or_else(|| normalized_parameter(parameter, self.active_scene, &options)),
+                    .or_else(|| {
+                        (!self.stale_parameters.contains(&(row, column, index)))
+                            .then(|| normalized_parameter(parameter, self.active_scene, &options))
+                            .flatten()
+                    }),
             );
         }
         let category_key = info
@@ -2525,11 +2592,14 @@ impl StateDecoder {
         if scene >= domain::SCENE_COUNT {
             return Err(StateDecodeError::InvalidSelectedScene(scene));
         }
-        // The sparse numeric cache is not scene-qualified. Rather than carry
-        // an active-scene edit into another scene (or revive its old raw value
-        // on return), require one event-driven full publication.
-        let invalidated = (self.active_scene != scene && !self.parameter_overrides.is_empty())
-            .then(|| self.withdraw_preset_authority());
+        // Sparse numeric values describe the previous scene. Do not reuse them
+        // or fall back to their now-stale full-preset values in another scene.
+        // The preset identity and topology are independent of those values.
+        if self.active_scene != scene {
+            self.stale_parameters
+                .extend(self.parameter_overrides.keys().copied());
+            self.parameter_overrides.clear();
+        }
         self.active_scene = scene;
         self.state_revision = self.state_revision.saturating_add(1);
         let mut update = StateUpdate::new("scene");
@@ -2555,9 +2625,7 @@ impl StateDecoder {
         } else {
             Vec::new()
         });
-        let mut updates = vec![update];
-        updates.extend(invalidated);
-        Ok(updates)
+        Ok(vec![update])
     }
 
     fn decode_position(&mut self, payload: &[u8]) -> Result<Vec<StateUpdate>, StateDecodeError> {
@@ -2598,6 +2666,7 @@ impl StateDecoder {
         };
         validate_preset_expression_projection(&preset, profile::MESSAGE_TYPE_RECALL_PRESET)?;
         self.parameter_overrides.clear();
+        self.stale_parameters.clear();
         self.metadata_observations = Default::default();
         self.sparse_state_invalidated = false;
         self.scene_bypasses = witnessed_scene_bypasses(&preset, &preset.bypass);
@@ -2678,6 +2747,7 @@ impl StateDecoder {
             && !self.sparse_parameter_budget_fits(&preset)
         {
             self.parameter_overrides = HashMap::new();
+            self.stale_parameters.clear();
             self.metadata_observations = Default::default();
             self.scene_bypasses.clear();
             self.preset = None;
@@ -2937,12 +3007,11 @@ impl StateDecoder {
             .as_ref()
             .and_then(|preset| preset.tempo_program_data.first());
         let mut tempo_count = tempo.map_or(0, |model| model.params.len());
-        if self.parameter_overrides.len().saturating_add(tempo_count)
-            > RETAINED_SPARSE_PARAMETER_LIMIT
-        {
+        let mut keys: HashSet<_> = self.parameter_overrides.keys().copied().collect();
+        keys.extend(self.stale_parameters.iter().copied());
+        if keys.len().saturating_add(tempo_count) > RETAINED_SPARSE_PARAMETER_LIMIT {
             return false;
         }
-        let mut keys: HashSet<_> = self.parameter_overrides.keys().copied().collect();
         let mut tempo_keys: HashSet<_> = tempo
             .into_iter()
             .flat_map(|model| model.params.iter().enumerate())
@@ -3138,6 +3207,8 @@ impl StateDecoder {
         }
         self.parameter_overrides
             .retain(|&(row, column, _), _| !targets.contains(&(row, column)));
+        self.stale_parameters
+            .retain(|&(row, column, _)| !targets.contains(&(row, column)));
         self.scene_bypasses
             .retain(|address, _| !targets.contains(address));
         targets
@@ -3711,7 +3782,7 @@ fn routing_parameter_options(node: Option<&str>, index: u32) -> Vec<String> {
 /// or parsed, is not an update message, or holds an invalid archive or catalog XML.
 pub fn parse_model_repo(payload: &[u8]) -> Result<ModelCatalog, StateDecodeError> {
     validate_wire_payload(profile::MESSAGE_TYPE_MODEL_REPO, payload)?;
-    let payload = maybe_gunzip(payload)?;
+    let payload = maybe_gunzip_borrowed(payload)?;
     let message = decode::<pa::ModelRepoMessage>(profile::MESSAGE_TYPE_MODEL_REPO, &payload)?;
     if !is_update_action(message.action) {
         return Err(StateDecodeError::UnexpectedAction {
@@ -3724,7 +3795,7 @@ pub fn parse_model_repo(payload: &[u8]) -> Result<ModelCatalog, StateDecodeError
     else {
         return Ok(ModelCatalog(HashMap::new()));
     };
-    let repo = maybe_gunzip(&repo)?;
+    let repo = maybe_gunzip_borrowed(&repo)?;
     Ok(ModelCatalog(parse_catalog(extract_xml(&repo)?)?))
 }
 
@@ -6398,6 +6469,168 @@ mod tests {
                 .is_none(),
             "an ambiguous row must fail closed instead of picking the first matching chain"
         );
+    }
+
+    #[test]
+    fn stale_parameter_authority_follows_models_across_a_grid_swap() {
+        let model = |id, column, value| Model {
+            hash: Some(model::Hash::Hash(id)),
+            column: Some(model::Column::Column(column)),
+            params: vec![Param {
+                index: Some(param::Index::Index(0)),
+                scene_mode: Some(param::SceneMode::SceneMode(true)),
+                param_values: vec![ParamValue {
+                    value: Some(param_value::Value::FloatValue(value)),
+                }],
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let mut decoder = StateDecoder::new();
+        decoder.preset = Some(BinaryPreset {
+            chains: vec![Chain {
+                row: Some(chain::Row::Row(0)),
+                models: vec![model(100, 0, 0.2), model(200, 1, 0.8)],
+                ..Default::default()
+            }],
+            ..Default::default()
+        });
+        decoder.grid_layout_exact = true;
+        decoder.parameter_overrides.insert((0, 0, 0), 0.6);
+
+        decoder
+            .decode(
+                profile::MESSAGE_TYPE_SCENE,
+                &pa::SceneMessage {
+                    action: pa::message_action::Enum::Update as i32,
+                    selected_scene: Some(pa::scene_message::SelectedScene::SelectedScene(1)),
+                    ..Default::default()
+                }
+                .encode_to_vec(),
+            )
+            .unwrap();
+        assert!(decoder.stale_parameters.contains(&(0, 0, 0)));
+
+        let movement = |from_col, to_col| pa::GridMoveElement {
+            from_row: 0,
+            from_col,
+            to_row: 0,
+            to_col,
+            is_drop: true,
+        };
+        decoder
+            .decode(
+                profile::MESSAGE_TYPE_GRID_MOVE,
+                &pa::GridMoveMessage {
+                    r#move: vec![movement(0, 1), movement(1, 0)],
+                    ..Default::default()
+                }
+                .encode_to_vec(),
+            )
+            .unwrap();
+
+        assert!(decoder.stale_parameters.contains(&(0, 1, 0)));
+        assert!(!decoder.stale_parameters.contains(&(0, 0, 0)));
+        let fresh_model = decoder.block_details(0, 0).unwrap();
+        assert_eq!(fresh_model.model_id, 200);
+        assert_eq!(
+            fresh_model.parameters[0].normalized_value,
+            Some(0.8_f32 as f64)
+        );
+        let stale_model = decoder.block_details(0, 1).unwrap();
+        assert_eq!(stale_model.model_id, 100);
+        assert!(stale_model.parameters.is_empty());
+
+        decoder
+            .decode(
+                profile::MESSAGE_TYPE_GRID_MOVE,
+                &pa::GridMoveMessage {
+                    r#move: vec![movement(1, 3)],
+                    ..Default::default()
+                }
+                .encode_to_vec(),
+            )
+            .unwrap();
+        assert!(decoder.stale_parameters.contains(&(0, 3, 0)));
+        assert!(!decoder.stale_parameters.contains(&(0, 1, 0)));
+        assert_eq!(decoder.block_details(0, 3).unwrap().model_id, 100);
+        assert!(decoder.block_details(0, 3).unwrap().parameters.is_empty());
+    }
+
+    #[test]
+    fn sparse_parameter_overrides_follow_models_across_a_grid_swap() {
+        let mut decoder = StateDecoder::new();
+        decoder.preset = Some(BinaryPreset {
+            chains: vec![Chain {
+                row: Some(chain::Row::Row(0)),
+                models: vec![
+                    Model {
+                        hash: Some(model::Hash::Hash(100)),
+                        column: Some(model::Column::Column(0)),
+                        ..Default::default()
+                    },
+                    Model {
+                        hash: Some(model::Hash::Hash(200)),
+                        column: Some(model::Column::Column(1)),
+                        ..Default::default()
+                    },
+                ],
+                ..Default::default()
+            }],
+            ..Default::default()
+        });
+        decoder.parameter_overrides.insert((0, 0, 3), 0.6);
+        decoder.parameter_overrides.insert((0, 1, 7), 0.9);
+
+        let movement = |from_col, to_col| pa::GridMoveElement {
+            from_row: 0,
+            from_col,
+            to_row: 0,
+            to_col,
+            is_drop: true,
+        };
+        decoder
+            .decode(
+                profile::MESSAGE_TYPE_GRID_MOVE,
+                &pa::GridMoveMessage {
+                    r#move: vec![movement(0, 1), movement(1, 0)],
+                    ..Default::default()
+                }
+                .encode_to_vec(),
+            )
+            .unwrap();
+
+        assert_eq!(decoder.parameter_overrides.get(&(0, 1, 3)), Some(&0.6));
+        assert_eq!(decoder.parameter_overrides.get(&(0, 0, 7)), Some(&0.9));
+        assert!(!decoder.parameter_overrides.contains_key(&(0, 0, 3)));
+        assert!(!decoder.parameter_overrides.contains_key(&(0, 1, 7)));
+
+        let mut decoder = StateDecoder::new();
+        decoder.preset = Some(BinaryPreset {
+            chains: vec![Chain {
+                row: Some(chain::Row::Row(0)),
+                models: vec![Model {
+                    hash: Some(model::Hash::Hash(100)),
+                    column: Some(model::Column::Column(0)),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            }],
+            ..Default::default()
+        });
+        decoder.parameter_overrides.insert((0, 0, 3), 0.6);
+        decoder
+            .decode(
+                profile::MESSAGE_TYPE_GRID_MOVE,
+                &pa::GridMoveMessage {
+                    r#move: vec![movement(0, 4)],
+                    ..Default::default()
+                }
+                .encode_to_vec(),
+            )
+            .unwrap();
+        assert_eq!(decoder.parameter_overrides.get(&(0, 4, 3)), Some(&0.6));
+        assert!(!decoder.parameter_overrides.contains_key(&(0, 0, 3)));
     }
 
     #[test]
@@ -9458,11 +9691,24 @@ mod tests {
                 .ingest(profile::MESSAGE_TYPE_SCENE, &scene(7))
                 .unwrap();
             assert!(
-                detail(&runtime).is_none(),
+                detail(&runtime).unwrap().parameters.is_empty(),
                 "stale scalar is unavailable before full refresh, target {column}"
             );
-            assert!(!runtime.snapshot().has_preset);
-            assert!(runtime.snapshot().preset_identity.is_none());
+            assert!(runtime.snapshot().has_preset);
+            runtime
+                .ingest(profile::MESSAGE_TYPE_SCENE, &scene(0))
+                .unwrap();
+            assert!(
+                runtime.snapshot().has_preset,
+                "second scene change keeps the preset"
+            );
+            assert!(
+                detail(&runtime).unwrap().parameters.is_empty(),
+                "returning to the original scene cannot revive the stale raw value"
+            );
+            runtime
+                .ingest(profile::MESSAGE_TYPE_SCENE, &scene(7))
+                .unwrap();
             runtime
                 .ingest(profile::MESSAGE_TYPE_RECALL_PRESET, &full(0.4))
                 .unwrap();

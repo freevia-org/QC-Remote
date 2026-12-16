@@ -91,6 +91,25 @@ pub struct PresetCatalogUnpublished {
     pub timeout_ms: u64,
 }
 
+/// What a `device.phase` notification reports; see
+/// [`DeviceController::phase_projection`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PhaseProjection {
+    pub phase: String,
+    pub detail: String,
+    pub connected: bool,
+    pub synchronized: bool,
+}
+
+/// See [`DeviceController::connection_scalars`].
+#[derive(Debug, Clone)]
+pub struct ConnectionScalars {
+    pub phase: String,
+    pub connected: bool,
+    pub synchronized: bool,
+    pub connected_at_unix_ms: Option<u128>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BrokerStatus {
@@ -850,7 +869,7 @@ fn wait_for_worker(
     if handle.thread().id() == thread::current().id() {
         // The worker can never own a controller, but if it ever drops one it
         // must not wait for itself. It is already on its way out.
-        eprintln!(
+        crate::diagnostics::diag!(
             "QC device broker: worker shutdown requested from the worker itself; not waiting \
              (clean disconnect not verified)"
         );
@@ -859,7 +878,7 @@ fn wait_for_worker(
     while !thread_signalled(&handle) {
         let remaining = deadline.saturating_duration_since(Instant::now());
         if remaining.is_zero() {
-            eprintln!(
+            crate::diagnostics::diag!(
                 "QC device broker: the USB worker did not stop by the shutdown deadline; retaining \
                  its original thread (clean disconnect not verified)"
             );
@@ -870,7 +889,7 @@ fn wait_for_worker(
     match handle.join() {
         Ok(()) => (WorkerExit::Joined, None),
         Err(_) => {
-            eprintln!(
+            crate::diagnostics::diag!(
                 "QC device broker: the USB worker panicked during shutdown (clean disconnect \
                  not verified)"
             );
@@ -1237,6 +1256,40 @@ impl DeviceController {
     #[cfg(test)]
     pub(crate) fn hold_session_lock_for_test(&self) -> std::sync::MutexGuard<'_, SessionRuntime> {
         self.session_owner.lock_recover()
+    }
+
+    /// The four fields a phase event carries, from the short status lock
+    /// alone: no relay status (which may read the settings file), no
+    /// session-owner lock (the HID reader takes it for every report), no
+    /// clone of the per-type maps. Phase-event threads poll this ten times a
+    /// second and call [`Self::status`] only when it has changed.
+    pub fn phase_projection(&self) -> PhaseProjection {
+        let status = self.state.lock_recover();
+        PhaseProjection {
+            phase: status.phase.clone(),
+            detail: status.detail.clone(),
+            connected: status.connected,
+            synchronized: status.synchronized,
+        }
+    }
+
+    /// The scalar connection fields request paths read, from the short status
+    /// lock alone (see [`Self::phase_projection`]); for the paths that took a
+    /// full [`Self::status`] to read one or two of them.
+    pub fn connection_scalars(&self) -> ConnectionScalars {
+        let status = self.state.lock_recover();
+        ConnectionScalars {
+            phase: status.phase.clone(),
+            connected: status.connected,
+            synchronized: status.synchronized,
+            connected_at_unix_ms: status.connected_at_unix_ms,
+        }
+    }
+
+    /// The session owner's suspension record alone, the same source
+    /// [`Self::status`] reports it from.
+    pub fn suspension(&self) -> quadcortex::device::owner::SuspensionDiagnostics {
+        self.session_owner.lock_recover().suspension()
     }
 
     pub fn status(&self) -> BrokerStatus {
@@ -2880,10 +2933,7 @@ impl DeviceController {
             {
                 return status;
             }
-            if events
-                .recv_timeout(deadline.saturating_duration_since(Instant::now()))
-                .is_err()
-            {
+            if !wait_for_state_event(&events, deadline) {
                 return self.status();
             }
         }
@@ -2897,17 +2947,17 @@ impl DeviceController {
         let events = self.subscribe_state_events();
         let started = Instant::now();
         loop {
-            let status = self.status();
+            let phase = self.connection_scalars().phase;
             let remaining = self.gateway_read_scope_remaining(scope)?;
             let wait = timeout
                 .saturating_sub(started.elapsed())
                 .min(Duration::from_millis(remaining));
-            if status.phase == "ready" || status.phase == "error" || wait.is_zero() {
-                return Ok(status);
+            if phase == "ready" || phase == "error" || wait.is_zero() {
+                return Ok(self.status());
             }
-            if events.recv_timeout(wait).is_err() {
+            if !wait_for_state_event(&events, Instant::now() + wait) {
                 // Re-sample through the same session/deadline check even when
-                // the notification channel closes or a wait expires.
+                // the notification channel closes.
                 let status = self.status();
                 self.gateway_read_scope_remaining(scope)?;
                 return Ok(status);
@@ -2919,18 +2969,38 @@ impl DeviceController {
         let events = self.subscribe_state_events();
         let deadline = Instant::now() + timeout;
         loop {
-            let status = self.status();
-            if status.phase == "ready" || status.phase == "error" || Instant::now() >= deadline {
-                return status;
+            // The phase is the cheap scalar; the full status is built once,
+            // on the way out, rather than for every one of the roughly
+            // thousand frames a handshake publishes.
+            let phase = self.connection_scalars().phase;
+            if phase == "ready" || phase == "error" || Instant::now() >= deadline {
+                return self.status();
             }
-            if events
-                .recv_timeout(deadline.saturating_duration_since(Instant::now()))
-                .is_err()
-            {
+            if !wait_for_state_event(&events, deadline) {
                 return self.status();
             }
         }
     }
+}
+
+/// How long a wait for a phase blocks on state frames before it looks at the
+/// phase again. The worker records its phase (`error`, `searching`, ...) with a
+/// plain write that publishes no state frame, so a wait that only woke on
+/// frames did not see a phase change until its whole timeout had run out.
+const PHASE_WAIT_SLICE: Duration = Duration::from_millis(100);
+
+/// Block until a state frame arrives, `deadline` passes, or one
+/// [`PHASE_WAIT_SLICE`] has elapsed, whichever is first. `false` only when the
+/// subscription has closed; a timeout slice is `true` so the caller re-checks
+/// its condition.
+fn wait_for_state_event(events: &StateSubscription, deadline: Instant) -> bool {
+    let slice = deadline
+        .saturating_duration_since(Instant::now())
+        .min(PHASE_WAIT_SLICE);
+    !matches!(
+        events.recv_timeout(slice),
+        Err(mpsc::RecvTimeoutError::Disconnected)
+    )
 }
 
 impl DeviceController {
@@ -3144,7 +3214,9 @@ impl Drop for DecoderThreadOwner {
         } else {
             let retirement = Arc::clone(&lifetime.0);
             retirement.retain(thread, std::sync::Weak::new(), lifetime);
-            eprintln!("QC device broker: retaining a decoder that did not acknowledge shutdown");
+            crate::diagnostics::diag!(
+                "QC device broker: retaining a decoder that did not acknowledge shutdown"
+            );
         }
     }
 }
@@ -3176,6 +3248,23 @@ fn clear_revoked_state_publications(
     *published = None;
 }
 
+/// Wake the decoder from the device worker thread without ever blocking it.
+/// One pending wake is enough: the decoder drains every staged publication
+/// each time it runs, so a full queue already holds a wake that will pick this
+/// one up. A blocking send here parked the device thread (no HID drain, no
+/// keepalive, no Stop) whenever the decoder fell more than a queue behind.
+fn wake_decoder(
+    sender: &mpsc::SyncSender<StateDecoderCommand>,
+    wake: StateDecoderCommand,
+) -> Result<(), String> {
+    match sender.try_send(wake) {
+        Ok(()) | Err(mpsc::TrySendError::Full(_)) => Ok(()),
+        Err(mpsc::TrySendError::Disconnected(_)) => {
+            Err("The state decoder has stopped".to_string())
+        }
+    }
+}
+
 fn queue_state_observation(
     sender: &mpsc::SyncSender<StateDecoderCommand>,
     owner: &Arc<Mutex<SessionRuntime>>,
@@ -3189,9 +3278,7 @@ fn queue_state_observation(
             .lock_recover()
             .queue_model_repo(ticket, message.payload)
         {
-            sender
-                .send(StateDecoderCommand::MetadataWake)
-                .map_err(|error| error.to_string())?;
+            wake_decoder(sender, StateDecoderCommand::MetadataWake)?;
         }
         Ok(())
     } else {
@@ -3207,9 +3294,7 @@ fn queue_state_observation(
             (result, owner.state_publications_ready())
         };
         if ready {
-            sender
-                .send(StateDecoderCommand::StateWake)
-                .map_err(|error| error.to_string())?;
+            wake_decoder(sender, StateDecoderCommand::StateWake)?;
         }
         result.map(|_| ())
     }
@@ -3549,7 +3634,7 @@ fn retain_latest_message_payload(
         return true;
     }
     latest.remove(&incoming.message_type);
-    eprintln!(
+    crate::diagnostics::diag!(
         "Did not cache an oversized QC frame: {}",
         summarize_payload(incoming)
     );
@@ -3625,7 +3710,9 @@ fn cache_latest_message(
     match quadcortex_hid::insert_latest_message(latest, incoming) {
         Ok(()) => None,
         Err(rejection) => {
-            eprintln!("Did not cache a {bytes}-byte QC frame of type {message_type}: {rejection}");
+            crate::diagnostics::diag!(
+                "Did not cache a {bytes}-byte QC frame of type {message_type}: {rejection}"
+            );
             Some(bytes)
         }
     }
@@ -3735,7 +3822,8 @@ fn run_leased(
         // memory and only far enough (ids, timeout, action) to answer or log
         // them, then zeroized: a request left unanswered makes the unit drop
         // its account link. The other account families stay undecrypted.
-        let internet_relay_enabled = updater_relay.status().enabled;
+        // Cached, never a settings-file read on this thread (RC-17).
+        let internet_relay_enabled = updater_relay.enabled_cached();
         cloud_forward.set_enabled(internet_relay_enabled);
         {
             let mut owner = session.lock_recover();
@@ -3922,7 +4010,34 @@ fn run_leased(
                     reply,
                 } => {
                     let result = if let Some(connected) = connection.as_mut() {
-                        thread::sleep(delay);
+                        // The waits of a paced sequence (a long tap holds for
+                        // longer than the keepalive interval) run on this
+                        // thread, which also owns the 1 Hz keepalive. Sleeping
+                        // through the wait made one keepalive late every time
+                        // (RC-20), so the wait is sliced and the keepalive is
+                        // sent from inside it, on the same clock and under
+                        // the same stand-down rule as the main loop. Wire
+                        // bytes and cadence are unchanged.
+                        let connected = std::cell::RefCell::new(connected);
+                        let pause = |duration: Duration| {
+                            pause_servicing(duration, || {
+                                if backup.is_some() || relay_pump.is_running() {
+                                    return;
+                                }
+                                let now_ms = session_clock.elapsed().as_millis() as u64;
+                                let keepalive =
+                                    session.lock_recover().transport.take_keepalive(now_ms);
+                                if let Some(keepalive) = keepalive {
+                                    // A failed write is left for the main loop's
+                                    // own keepalive to find and tear down on.
+                                    let mut connected = connected.borrow_mut();
+                                    if connected.usb.send_command(keepalive).is_ok() {
+                                        update_usb_telemetry(&state, &connected);
+                                    }
+                                }
+                            });
+                        };
+                        pause(delay);
                         send_paced_sequence(
                             &messages,
                             release_on_failure.as_ref(),
@@ -3932,6 +4047,7 @@ fn run_leased(
                                 // this same loop already started on this same
                                 // connection, so it is not fenced by the
                                 // admission that the failure may have exhausted.
+                                let mut connected = connected.borrow_mut();
                                 let sent = connected
                                     .send_command_checked(
                                         message.clone(),
@@ -3940,11 +4056,11 @@ fn run_leased(
                                     )
                                     .map_err(|error| error.to_string());
                                 if sent.is_ok() {
-                                    update_usb_telemetry(&state, connected);
+                                    update_usb_telemetry(&state, &connected);
                                 }
                                 sent
                             },
-                            thread::sleep,
+                            pause,
                         )
                     } else {
                         Err("Quad Cortex is not connected".into())
@@ -5606,7 +5722,7 @@ fn update_message(
     };
     if retain_latest_message_payload(latest, &message) {
         if let Err(rejection) = quadcortex_hid::insert_latest_message(latest, message) {
-            eprintln!(
+            crate::diagnostics::diag!(
                 "Did not keep QC frame type {message_type} as the session's latest: {rejection}"
             );
         }
@@ -5644,6 +5760,25 @@ fn update_message(
 /// known to be pressed, and a release is itself a click on some screens. `send`
 /// receives `true` for the release frame. If the release cannot be sent either,
 /// the error carries [`TOUCH_UP_UNSENT`] so a hold can record the pointer as held.
+/// How often a wait inside [`pause_servicing`] stops to run its service step.
+/// Far below the keepalive interval, so a keepalive falling due mid-wait goes
+/// out within one slice of its clock.
+const PAUSE_SERVICE_SLICE: Duration = Duration::from_millis(20);
+
+/// Wait `duration` on the device thread without starving its timers: sleep in
+/// slices of at most [`PAUSE_SERVICE_SLICE`] and run `service` after each one.
+fn pause_servicing(duration: Duration, mut service: impl FnMut()) {
+    let deadline = Instant::now() + duration;
+    loop {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return;
+        }
+        thread::sleep(remaining.min(PAUSE_SERVICE_SLICE));
+        service();
+    }
+}
+
 fn send_paced_sequence(
     messages: &[OutboundMessage],
     release: Option<&OutboundMessage>,

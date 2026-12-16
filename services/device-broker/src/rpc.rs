@@ -48,7 +48,7 @@ const PHASE_EVENT_POLL: Duration = Duration::from_millis(100);
 ///
 /// Only the fields a host needs to tell "still looking" from "a Quad Cortex
 /// answered" travel here; the full record stays behind `system.status`.
-fn phase_notification(status: &BrokerStatus) -> Value {
+fn phase_notification(status: &crate::worker::PhaseProjection) -> Value {
     json!({
         "jsonrpc": "2.0",
         "method": "device.phase",
@@ -74,20 +74,14 @@ fn publish_phase_changes<W: Write>(
     output: &Mutex<W>,
     stop: &AtomicBool,
 ) {
-    let mut published: Option<(String, String, bool, bool)> = None;
+    let mut published: Option<crate::worker::PhaseProjection> = None;
     while !stop.load(Ordering::Acquire) {
-        let status = controller.status();
-        let observed = (
-            status.phase.clone(),
-            status.detail.clone(),
-            status.connected,
-            status.synchronized,
-        );
+        let observed = controller.phase_projection();
         if published.as_ref() != Some(&observed) {
             let Ok(mut output) = output.lock() else {
                 return;
             };
-            if write_response(&mut *output, &phase_notification(&status)).is_err() {
+            if write_response(&mut *output, &phase_notification(&observed)).is_err() {
                 return;
             }
             published = Some(observed);
@@ -118,7 +112,9 @@ fn serve_stdio_request(
     if !resource_read_may_reach(&request.method) {
         return idle_reopen_error(request.id, RESOURCE_READ_NOT_OPEN);
     }
-    if request.method != generated_gateway::rpc::RUNTIME_STATUS && !controller.status().connected {
+    if request.method != generated_gateway::rpc::RUNTIME_STATUS
+        && !controller.connection_scalars().connected
+    {
         return idle_reopen_error(request.id, RESOURCE_READ_NOT_OPEN);
     }
     handle(controller, performance_midi, request)
@@ -528,7 +524,7 @@ impl Drop for StdioControllerOwner {
             } else {
                 // This function is the terminal stdio CLI path. Do not close
                 // HID before MIDI; process teardown retains final ownership.
-                eprintln!(
+                crate::diagnostics::diag!(
                     "Retaining stdio HID owner until process teardown: MIDI close unacknowledged"
                 );
                 std::mem::forget(controller);
@@ -1059,7 +1055,7 @@ fn classify_handler_error(message: &str) -> (i64, bool) {
 }
 
 fn connection_state(controller: &DeviceController, detail: &str) -> Value {
-    let status = controller.status();
+    let status = controller.connection_scalars();
     json!({
         "phase": status.phase,
         "detail": detail,
@@ -1099,7 +1095,7 @@ fn suspension_refusal(
     message: &str,
     request_sent: Option<bool>,
 ) -> Value {
-    let suspension = controller.status().suspension;
+    let suspension = controller.suspension();
     json!({
         "jsonrpc": "2.0",
         "id": id,
@@ -1133,7 +1129,7 @@ fn await_ready_status(controller: &DeviceController) -> BrokerStatus {
     // the searching state immediately; the worker remains armed and its phase
     // stream will announce a device plugged in later.
     let selected_device_id = controller.device_id();
-    if controller.status().phase == "searching" {
+    if controller.connection_scalars().phase == "searching" {
         if let Ok(devices) = controller.connected_devices() {
             let selected_is_present =
                 requested_device_is_present(selected_device_id.as_deref(), &devices);
@@ -1606,7 +1602,9 @@ struct MidiWorker {
 }
 
 /// Per-device MIDI owners. Worker records are retained for the broker lifetime,
-/// including poisoned workers, so a timed-out WinMM call is never replaced.
+/// including poisoned workers: a timed-out WinMM call is never abandoned or
+/// replaced while it is outstanding. Only after that call has returned does
+/// its own owner thread reopen the endpoint and clear the poison.
 /// The map is capped to prevent arbitrary device identities growing threads.
 /// Dropping the registry disconnects queues and transfers unfinished originals
 /// to the shared bounded owner. Global permits survive send, endpoint close and
@@ -1739,9 +1737,16 @@ impl PerformanceMidiWorkers {
                         endpoint.send(&command.device_id, command.controller, command.value);
                     if command.reply.send(result).is_err() || command.acknowledged.recv().is_err() {
                         // A caller that timed out after dispatch dropped its
-                        // acknowledgement. Retire this owner before accepting
-                        // later work, even if native work returned late.
-                        worker_poisoned.store(true, Ordering::Release);
+                        // reply or acknowledgement, and has already marked
+                        // this worker poisoned (and quarantined writes). The
+                        // native call has now returned on this thread, so
+                        // nothing is outstanding any more: close the endpoint
+                        // here, on its owner thread, open a fresh one and
+                        // accept work again. A call that never returns never
+                        // reaches this line, so the poison stands for exactly
+                        // as long as the native call does.
+                        endpoint = factory();
+                        worker_poisoned.store(false, Ordering::Release);
                     }
                 }
                 // Endpoint drop stays here; the original permit is retained
@@ -2588,7 +2593,7 @@ fn gateway_set_tempo(controller: &DeviceController, params: &Value) -> Result<Va
 }
 
 fn gateway_master_volume(controller: &DeviceController) -> Result<Value, String> {
-    let status = controller.status();
+    let status = controller.connection_scalars();
     if !status.connected {
         return Err("Quad Cortex USB is not connected".to_string());
     }
@@ -3353,7 +3358,7 @@ struct AcceptBackoff {
 impl AcceptBackoff {
     fn accepted(&mut self) {
         if self.consecutive_failures > 0 {
-            eprintln!(
+            crate::diagnostics::diag!(
                 "The device broker accepted a connection again after {} failed accept(s)",
                 self.consecutive_failures
             );
@@ -3378,6 +3383,36 @@ impl AcceptBackoff {
             .min(ACCEPT_RETRY_CEILING)
     }
 }
+
+/// Per-connection setup right after a successful `accept`: restore blocking
+/// mode and keep a second handle for shutdown. A failure here belongs to this
+/// one client, never to the listener, so the caller drops the socket and keeps
+/// serving.
+fn prepare_accepted_socket(stream: TcpStream) -> io::Result<(TcpStream, TcpStream)> {
+    #[cfg(test)]
+    {
+        let port = stream.local_addr().map(|address| address.port()).ok();
+        let mut failures = TEST_PREPARE_FAILURES.lock_recover();
+        if let Some(slot) = failures
+            .iter_mut()
+            .find(|(registered, remaining)| Some(*registered) == port && *remaining > 0)
+        {
+            slot.1 -= 1;
+            return Err(io::Error::other("injected per-connection setup failure"));
+        }
+    }
+    // Winsock accepts inherit the listener's nonblocking mode. Only accept is
+    // polled; framed authentication and connection readers require blocking
+    // sockets with explicit deadlines.
+    stream.set_nonblocking(false)?;
+    let shutdown_socket = stream.try_clone()?;
+    Ok((stream, shutdown_socket))
+}
+
+/// Setup failures to inject for accepted sockets, keyed by the listener's port
+/// so tests running in parallel never see each other's.
+#[cfg(test)]
+static TEST_PREPARE_FAILURES: Mutex<Vec<(u16, u32)>> = Mutex::new(Vec::new());
 
 /// The first retry after a failed descriptor refresh. Each further failure
 /// doubles it, up to `DESCRIPTOR_REFRESH_INTERVAL`, so a reader holding the
@@ -3423,7 +3458,7 @@ fn refresh_descriptor_while_claimed_until<T>(
         match outcome {
             Ok(()) => {
                 if failures > 0 {
-                    eprintln!(
+                    crate::diagnostics::diag!(
                         "The device broker descriptor refresh succeeded again after {failures} failed attempt(s)"
                     );
                 }
@@ -3438,7 +3473,7 @@ fn refresh_descriptor_while_claimed_until<T>(
                     delay.saturating_mul(2)
                 }
                 .min(interval);
-                eprintln!(
+                crate::diagnostics::diag!(
                     "Could not refresh the device broker descriptor (attempt {failures}); retrying in {} ms: {error}",
                     delay.as_millis()
                 );
@@ -4950,7 +4985,7 @@ fn dispatch_resource_read(
             return idle_reopen_error(request.id, NOT_OPEN);
         }
     }
-    if !controller.status().connected {
+    if !controller.connection_scalars().connected {
         return idle_reopen_error(request.id, NOT_OPEN);
     }
     let expected = request.expected_broker_target.clone();
@@ -5378,7 +5413,7 @@ fn serve_registered_tcp_connection(
         if let Err(error) = push {
             // Nothing else runs yet: the connection ends, and the guard in
             // `authenticate_and_serve_tcp_client` detaches it.
-            eprintln!("Could not start a broker TCP push thread: {error}");
+            crate::diagnostics::diag!("Could not start a broker TCP push thread: {error}");
             return;
         }
         if phase_events && !control {
@@ -5388,34 +5423,31 @@ fn serve_registered_tcp_connection(
                 .spawn_scoped(scope, move || {
                     let mut published = None;
                     while !stop.load(Ordering::Acquire) {
-                        let Ok(mut writer) = output.lock() else {
-                            return;
-                        };
+                        // The comparison reads the short status lock only and
+                        // happens before this connection's writer lock is
+                        // taken, so a reply waiting to be written is never
+                        // queued behind a status build (RC-23).
                         let selected = shared.controller_for(Some(connection_id));
-                        let status = selected.status();
-                        let observed = (
-                            selected.device_id(),
-                            status.phase.clone(),
-                            status.detail.clone(),
-                            status.connected,
-                            status.synchronized,
-                        );
+                        let projection = selected.phase_projection();
+                        let observed = (selected.device_id(), projection.clone());
                         if published.as_ref() != Some(&observed) {
-                            let mut notification = phase_notification(&status);
+                            let mut notification = phase_notification(&projection);
                             notification["params"]["deviceId"] = json!(selected.device_id());
+                            let Ok(mut writer) = output.lock() else {
+                                return;
+                            };
                             if write_tcp_response(&mut writer, &notification).is_err() {
                                 let _ = writer.shutdown(std::net::Shutdown::Both);
                                 return;
                             }
                             published = Some(observed);
                         }
-                        drop(writer);
                         thread::sleep(PHASE_EVENT_POLL);
                     }
                 });
             if let Err(error) = phase {
                 // The push thread is running: stop it, or the scope never ends.
-                eprintln!("Could not start a broker TCP phase thread: {error}");
+                crate::diagnostics::diag!("Could not start a broker TCP phase thread: {error}");
                 stop.store(true, Ordering::Release);
                 return;
             }
@@ -5478,7 +5510,7 @@ fn serve_registered_tcp_connection(
                 // already admitted, then end, as an EOF always did.
             });
         if let Err(error) = reader {
-            eprintln!("Could not start a broker TCP reader thread: {error}");
+            crate::diagnostics::diag!("Could not start a broker TCP reader thread: {error}");
             stop.store(true, Ordering::Release);
             return;
         }
@@ -5612,7 +5644,9 @@ fn serve_registered_tcp_connection(
                 if let Err(spawn_error) = spawned {
                     // Failed admission also retires never-started Work and
                     // sends its one refusal through the callback above.
-                    eprintln!("Could not admit observer device action: {spawn_error}");
+                    crate::diagnostics::diag!(
+                        "Could not admit observer device action: {spawn_error}"
+                    );
                 }
                 continue;
             }
@@ -6836,7 +6870,7 @@ impl BrokerShared {
 
     fn release_unused_device_after_grace(&self, device: Arc<DeviceController>) {
         if let Err(error) = background_policy::unused(self, device) {
-            eprintln!("Could not start the device release grace thread; the unused device stays open: {error}");
+            crate::diagnostics::diag!("Could not start the device release grace thread; the unused device stays open: {error}");
         }
     }
 
@@ -6910,7 +6944,7 @@ impl BrokerShared {
         }
         self.test_point("disconnect_devices:done");
         if !failures.is_empty() {
-            eprintln!("Device disconnect not verified: {}", failures.join("; "));
+            crate::diagnostics::diag!("Device disconnect not verified: {}", failures.join("; "));
         }
         DisconnectDevicesReport {
             midi_retired: true,
@@ -8124,7 +8158,9 @@ impl ServingLifetime {
             if crate::platform::process::thread_signalled(&self.jobs[index].thread) {
                 let job = self.jobs.swap_remove(index);
                 if job.thread.join().is_err() {
-                    eprintln!("An owned broker serving task panicked during retirement");
+                    crate::diagnostics::diag!(
+                        "An owned broker serving task panicked during retirement"
+                    );
                 }
             } else {
                 index += 1;
@@ -8193,7 +8229,7 @@ impl ServingLifetime {
 impl Drop for ServingLifetime {
     fn drop(&mut self) {
         if let Err(error) = self.finish() {
-            eprintln!("{error}");
+            crate::diagnostics::diag!("{error}");
         }
     }
 }
@@ -8365,19 +8401,25 @@ fn serve_broker_tcp_full_with_stop(
     let mut accept_backoff = AcceptBackoff::default();
     while !stop.load(Ordering::Acquire) {
         serving.reap_finished();
-        let stream = match listener.accept() {
-            Ok((stream, _)) => {
-                // Winsock accepts inherit the listener's nonblocking mode.
-                // Only accept is polled; framed authentication and connection
-                // readers require blocking sockets with explicit deadlines.
-                stream.set_nonblocking(false).map_err(|error| {
-                    format!(
-                        "Could not restore blocking mode for an accepted broker socket: {error}"
-                    )
-                })?;
-                accept_backoff.accepted();
-                stream
-            }
+        let (stream, shutdown_socket) = match listener.accept() {
+            Ok((stream, _)) => match prepare_accepted_socket(stream) {
+                Ok(prepared) => {
+                    accept_backoff.accepted();
+                    prepared
+                }
+                Err(error) => {
+                    // One client's socket could not be set up (handle
+                    // exhaustion fails `try_clone` exactly as it fails
+                    // `accept`). That client is dropped, which closes its
+                    // socket; the broker, its USB session and every attached
+                    // client keep running, paced like a failed accept.
+                    if let Some(message) = accept_backoff.failed(&error) {
+                        crate::diagnostics::diag!("{message}");
+                    }
+                    thread::sleep(accept_backoff.delay());
+                    continue;
+                }
+            },
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
                 thread::sleep(Duration::from_millis(25));
                 continue;
@@ -8386,15 +8428,12 @@ fn serve_broker_tcp_full_with_stop(
                 // A persistent failure (handle exhaustion, WSAENOBUFS) used to
                 // spin this loop at full CPU with nothing logged.
                 if let Some(message) = accept_backoff.failed(&error) {
-                    eprintln!("{message}");
+                    crate::diagnostics::diag!("{message}");
                 }
                 thread::sleep(accept_backoff.delay());
                 continue;
             }
         };
-        let shutdown_socket = stream.try_clone().map_err(|error| {
-            format!("Could not retain broker client shutdown ownership: {error}")
-        })?;
         let Some(connection_id) = accept_client(&shared.clients) else {
             continue;
         };
@@ -8427,7 +8466,7 @@ fn serve_broker_tcp_full_with_stop(
                 });
             }
             Err(error) => {
-                eprintln!("Could not start a broker TCP client thread: {error}");
+                crate::diagnostics::diag!("Could not start a broker TCP client thread: {error}");
                 // The closure that would decrement the count never ran.
                 shared.detach_client(connection_id);
             }
@@ -9828,6 +9867,49 @@ mod tcp_tests {
         test_support::finish(&handle);
     }
 
+    /// RC-23: phase-event threads poll ten times a second. They must read the
+    /// status lock only, never the session owner the HID reader needs per
+    /// report, and a notification must still be delivered while that owner is
+    /// busy.
+    #[test]
+    fn phase_events_never_wait_for_the_session_owner() {
+        let shared = Arc::new(broker_shared_for_test());
+        {
+            let mut status = shared.controller.hold_status_lock_for_test();
+            status.phase = "syncing".into();
+            status.detail = "Opening session".into();
+        }
+        let owner = shared.controller.hold_session_lock_for_test();
+        let (projected, projection) = mpsc::channel();
+        let probe = Arc::clone(&shared);
+        let probing = thread::spawn(move || {
+            let _ = projected.send(probe.controller.phase_projection());
+        });
+        let projection = projection
+            .recv_timeout(Duration::from_secs(2))
+            .expect("the projection waited for the session owner");
+        probing.join().unwrap();
+        assert_eq!(projection.phase, "syncing");
+        assert_eq!(projection.detail, "Opening session");
+
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let mut client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (server, _) = listener.accept().unwrap();
+        let id = accept_client(&shared.clients).unwrap();
+        let connection_shared = Arc::clone(&shared);
+        let job = test_support::FixtureJob::spawn_plain(move || {
+            serve_broker_tcp_connection(server, &connection_shared, id, true);
+            connection_shared.detach_client(id);
+        });
+        let shutdown = ShutdownSocket(client.try_clone().unwrap());
+        let first = read_notification(&mut client, "device.phase")
+            .expect("the notification arrives while the session owner is held");
+        assert_eq!(first["params"]["phase"], "syncing");
+        drop(owner);
+        drop(shutdown);
+        job.join().unwrap();
+    }
+
     #[test]
     fn tcp_phase_notifications_publish_progress_detail_without_a_phase_transition() {
         let shared = Arc::new(broker_shared_for_test());
@@ -9972,6 +10054,46 @@ mod tcp_tests {
                 "persistent participant remains attached"
             );
         }
+    }
+
+    /// RC-22: one client whose socket cannot be set up is dropped; the accept
+    /// loop, the broker and an already attached client keep working.
+    #[test]
+    fn a_failed_per_connection_setup_drops_that_client_and_keeps_the_broker_serving() {
+        let path = scratch_descriptor_path("per-connection-setup-failure");
+        let serve = start_broker_serve_for_test(&path);
+        let mut attached = authenticated_tcp_client(serve.port, &serve.token);
+
+        TEST_PREPARE_FAILURES.lock_recover().push((serve.port, 1));
+        let mut dropped = TcpStream::connect(("127.0.0.1", serve.port)).unwrap();
+        dropped
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        let mut byte = [0_u8; 1];
+        match dropped.read(&mut byte) {
+            Ok(0) | Err(_) => {}
+            Ok(_) => panic!("the client whose setup failed received data"),
+        }
+        assert_eq!(
+            TEST_PREPARE_FAILURES.lock_recover().last().copied(),
+            Some((serve.port, 0)),
+            "the injected failure was consumed by that connection"
+        );
+
+        // The broker still accepts and authenticates the next client ...
+        let mut next = authenticated_tcp_client(serve.port, &serve.token);
+        // ... and the client attached before the failure was never touched.
+        for client in [&mut attached, &mut next] {
+            let reply = send_request(client, "broker.clientCount", json!({}));
+            assert!(reply.get("result").is_some(), "{reply:?}");
+        }
+        assert!(
+            !serve.exited.load(Ordering::Acquire),
+            "the broker kept serving"
+        );
+        TEST_PREPARE_FAILURES
+            .lock_recover()
+            .retain(|(port, _)| *port != serve.port);
     }
 
     #[test]
@@ -13729,6 +13851,80 @@ mod tcp_tests {
         let (released, changed) = &*gate;
         *released.lock().unwrap() = true;
         changed.notify_all();
+    }
+
+    /// DB-6: a native call that returned late left the worker healthy but
+    /// refusing all work for the life of the process. Once that call has
+    /// returned, the same owner thread reopens its endpoint and accepts work;
+    /// while the call is still outstanding the poison stands.
+    #[test]
+    fn a_performance_midi_worker_recovers_once_its_late_native_call_returns() {
+        let gate = Arc::new((Mutex::new(false), Condvar::new()));
+        let _release_gate = ReleaseGate(Arc::clone(&gate));
+        let started = Arc::new(AtomicBool::new(false));
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let endpoints = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let (factory_gate, factory_started, factory_calls, factory_endpoints) = (
+            Arc::clone(&gate),
+            Arc::clone(&started),
+            Arc::clone(&calls),
+            Arc::clone(&endpoints),
+        );
+        let mut workers = PerformanceMidiWorkers::with_factory(move || {
+            factory_endpoints.fetch_add(1, Ordering::AcqRel);
+            Box::new(GatedMidiEndpoint {
+                gate: Arc::clone(&factory_gate),
+                started: Arc::clone(&factory_started),
+                calls: Arc::clone(&factory_calls),
+            })
+        });
+        workers.budget = Duration::from_millis(40);
+        let workers = Arc::new(workers);
+        let caller = Arc::clone(&workers);
+        let request = test_support::FixtureJob::spawn_with_gate(Arc::clone(&gate), move || {
+            caller.send("late-device", 1, 2, || {})
+        });
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while !started.load(Ordering::Acquire) && Instant::now() < deadline {
+            thread::yield_now();
+        }
+        assert!(started.load(Ordering::Acquire), "the native call began");
+        assert!(request
+            .join()
+            .unwrap()
+            .err()
+            .unwrap()
+            .contains("outcome is unknown"));
+        // Still inside the native call: refused.
+        let refused = workers.send("late-device", 3, 4, || {});
+        assert!(refused.err().unwrap().contains("poisoned"));
+        assert_eq!(endpoints.load(Ordering::Acquire), 1);
+
+        // The native call returns late; the worker reopens its endpoint.
+        let (released, changed) = &*gate;
+        *released.lock().unwrap() = true;
+        changed.notify_all();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while workers.workers.lock().unwrap()["late-device"]
+            .poisoned
+            .load(Ordering::Acquire)
+            && Instant::now() < deadline
+        {
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert!(
+            !workers.workers.lock().unwrap()["late-device"]
+                .poisoned
+                .load(Ordering::Acquire),
+            "the worker stayed poisoned after its native call returned"
+        );
+        assert_eq!(
+            endpoints.load(Ordering::Acquire),
+            2,
+            "a fresh endpoint replaced the one the late call used"
+        );
+        assert!(workers.send("late-device", 5, 6, || {}).is_ok());
+        assert_eq!(calls.load(Ordering::Acquire), 2);
     }
 
     #[test]

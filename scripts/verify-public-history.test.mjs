@@ -7,6 +7,7 @@ import test from 'node:test';
 
 import {
   auditHistory,
+  commitMetadata,
   identityErrors,
   isPublishedIdentityException,
   parseOptions,
@@ -279,5 +280,43 @@ test('--head limits the range, so later commits on the branch are not examined',
     commit('.env.local', 'too late');
     assert.deepEqual(auditHistory({ cwd, base, head }).errors, []);
     assert.equal(auditHistory({ cwd, base }).errors.length, 1);
+  });
+});
+
+test('paths git would C-quote (non-ASCII, quote, backslash) are still matched', () => {
+  // Without `ls-tree -z` git prints such a path inside double quotes with octal
+  // escapes, and the quotes hide it from every anchored pattern.
+  const quoted = [
+    '.claude/notes-é.md',
+    'keys/clé.pem',
+    'dir-é/.env',
+    'contracts/private/notes – draft.json',
+  ];
+  // A double quote is not a legal Windows file name; cover it where it can exist.
+  if (process.platform !== 'win32') quoted.push('a"b/.env');
+  for (const file of quoted) {
+    withRepository(({ cwd, commit }) => {
+      const base = commit('a.txt', 'base');
+      const sha = commit(file, 'leaky');
+      const expected = [`${sha}: forbidden public path ${file}`];
+      assert.deepEqual(auditHistory({ cwd, base }).errors, expected, file);
+      assert.deepEqual(auditHistory({ cwd }).errors, expected, file);
+    });
+  }
+});
+
+test('metadata is read in one pass and a message that breaks the record format fails the audit', () => {
+  withRepository(({ cwd, commit }) => {
+    const first = commit('a.txt', 'first');
+    const second = commit('b.txt', 'second\n\nCo-authored-by: A <a@example.com>');
+    const third = commit('c.txt', 'third');
+    const metadata = commitMetadata(cwd, [third, first, second]);
+    assert.deepEqual([...metadata.keys()], [third, first, second], 'input order is kept');
+    assert.equal(metadata.get(second).messageLines.some((line) => /^Co-authored-by:/.test(line)), true);
+    assert.equal(metadata.get(first).authorEmail, noreplyAuthor);
+    // A commit message carrying the record separator cannot hide or forge a record.
+    const hostile = commit('d.txt', `hostile\x1e${first}`);
+    assert.throws(() => auditHistory({ cwd }), /refusing to pass/);
+    assert.ok(hostile);
   });
 });

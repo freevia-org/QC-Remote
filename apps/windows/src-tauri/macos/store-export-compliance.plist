@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!--
+	Merged into the Mac App Store bundle's Info.plist through
+	tauri.appstore.conf.json (bundle.macOS.infoPlist). The Store build
+	implements encryption outside Apple's operating system: TLS through rustls
+	with aws-lc-rs, and AES-128-CTR for the Quad Cortex account-message
+	envelopes. See docs/macos-export-compliance.md before changing this value.
+	Add ITSEncryptionExportComplianceCode only after Apple issues one.
+	-->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<true/>
+</dict>
+</plist>

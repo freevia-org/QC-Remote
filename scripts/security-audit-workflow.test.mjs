@@ -44,8 +44,9 @@ test("public dependency audit names every public Cargo and Gradle lock and cloud
     "the installed scanner must be run against the source lockfile");
   const androidOsvJob = /^  android-gradle-osv:[\s\S]*?(?=^  [a-z0-9_-]+:|$(?![\s\S]))/m.exec(workflow)?.[0];
   assert.ok(androidOsvJob, "Android Gradle advisory scan job is missing");
-  assert.match(androidOsvJob, /^    runs-on: qc-remote-i5-linux\s*$/m,
-    "the standalone scanner job must use the configured Linux runner");
+  assert.match(androidOsvJob, /^    runs-on: \$\{\{ fromJSON\(needs\.pick-runners\.outputs\.runners \|\| '\{\}'\)\['android-gradle-osv'\] \|\| 'ubuntu-24\.04' \}\}\s*$/m,
+    "the standalone scanner job must use the picked Linux runner");
+  assert.match(workflow, /^            android-gradle-osv qc-remote-i5-linux ubuntu-24\.04$/m);
   assert.doesNotMatch(workflow, /upload-sarif:\s*true|github\/codeql-action\/upload-sarif/,
     "the audit must not upload SARIF results");
   assert.match(workflow, /--lockfile=apps\/android\/android\/app\/gradle\.lockfile/);

@@ -1,11 +1,11 @@
 import { formatNativeBackupSaveNotice } from "@qc-remote/ui";
-import { applicationModifier, shortcutLabel } from "./host-platform.ts";
+import { applicationModifier, desktopPlatform, shortcutLabel } from "./host-platform.ts";
 import { exposeDesktopDemo, observeDemoBrokerInstance } from "./demo-broker.ts";
 import { demoRegistrationNeverAttempted, observeDemoSelectionHold } from "./demo-broker-lifecycle.ts";
 import relayProfile from "../../../contracts/public/qc-relay-profile.v1.json";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { type ConnectionState, type DeviceActionResult, type DiagnosticsReport, type PresetSnapshot, type RuntimeStatus, type WorkspaceDocument } from "@qc-remote/client";
-import { modeSlotIsActive, demoBlockDetails, demoSnapshot, sceneLetter, SupersededPresetOperation, saveWorkspaceDocument, type ControlAccessMode, type PublicRelayConnector } from "@qc-remote/core";
+import { type ConnectionState, type DiagnosticsReport, type RuntimeStatus, type WorkspaceDocument } from "@qc-remote/client";
+import { modeSlotIsActive, demoSnapshot, sceneLetter, SupersededPresetOperation, saveWorkspaceDocument, type ControlAccessMode, type PublicRelayConnector } from "@qc-remote/core";
 import { formFactors, skins } from "@qc-remote/form-factors";
 import { QC_BRAND } from "@qc-remote/theme";
 import { CONTROL_ACCESS_OPTIONS, CONNECTING_PLACEHOLDER_SNAPSHOT, connectingPlaceholderSnapshot, corosFixtureConfiguration, createGridRepairCoordinator, refreshGridSnapshotOnce, createQcDeviceDisplay, QcDeviceDisplay, QcDeviceDisplayOverlay, createDemoDeviceSession, IDLE_PLACEHOLDER_SNAPSHOT, usePresetMidiOutWorkflow, qcLaneControlPanelBindings, qcLiveIndicator, qcParameterEditorBindings, readControlAccessMode, useBlockEditorSession, useContinuousControlWorkflow, useDeviceSettingsWorkflow, useExpressionAssignment, useIoEqWorkflows, useLooperXWorkflow, useModesConfigurationWorkflow, useNativeStateRecovery, usePublicRelayWorkflow, useQcConnectionWorkflow, useQcController, useQcCpuTelemetry, useQcDeviceUndo, useQcDeviceViews, useQcScreenFollow, useQcFollowSetting, consumeQcDisplayStates, useQcScreenDestination, useQcLiveState, useQcSurfaceActions, useQcWorkflows, useTempoWorkflow, useTunerWorkflow, useWriteHealth, writeControlAccessMode, capturePresetText, captureSetlistForDemo, importCapturedSetlistIntoDemo, isGridDevice, isIncompleteGridRefreshFailure, parsePresetText, pastePresetIntoDemo, presetReplayConfirmation, presetReplaySummary, refreshGridSnapshot, replayPresetOnDevice, virtualDeviceStoreOf, type CapturedSetlist } from "@qc-remote/ui";
@@ -15,15 +15,17 @@ import { createWindowsQcTransport } from "./qc-transport";
 import { useWindowsDeviceFrames } from "./use-windows-device-frames";
 import { useWindowsPrompts } from "./use-windows-prompts";
 import { BROWSER_PAIRING_EXPIRED, beginBrowserPairingOnPanelOpen, browserPairingPollFailureMessage, createBrowserPairingSession, startBrowserPairingLifecycle } from "./browser-pairing-session";
-import { shouldCloseBlockEditorOnEscape } from "./block-editor-keyboard";
+import { isPlainGridKey, shouldCloseBlockEditorOnEscape } from "./block-editor-keyboard";
+import { appendConnectionEvent, DIAGNOSTICS_EVENT_COUNT } from "./connection-events";
+import { connectorsNeedRefreshAfter, runConnectorUnlink, type ConnectorUnlinkOutcome } from "./relay-connectors";
 import { saveOpenedWorkspaceCopy } from "./workspace-copy";
 import { captureGatewaySession } from "@qc-remote/ui";
 import { divider, MenuBar, type AppMenu, type ConnectionEvent, type MenuCommand, type MenuItem } from "./menu-bar";
 import { antigravityIntegrationPresentation, BIONIC_APP_NAME, chatgptIntegrationPresentation, claudeExtensionPresentation, lmStudioAppName, lmStudioEnableSwitch, localAccessNotice, localActionFailure, localPairOutcome, managedMcpIntegrationPresentation, type LocalActionOutcome } from "./local-integration-presentation";
-import { brokerPhaseDetectsDevice, isQcConnectionFailure, qcConnectionDuringBrokerPhase, qcAutomaticConnectHeld, qcConnectionIsVerified, QC_BROKER_TRUTH_UNKNOWN, QC_CONNECT_STALL_MS, QC_FOLLOW_DEMO_ATTEMPTS, QC_FOLLOW_INITIAL, qcBackgroundDeviceLive, qcDisconnectOutcome, qcFollowAfterUserConnect, qcFollowBroker, qcInventoryDeviceReady, qcInventoryWhenUnreachable, qcLatchUserDisconnect, qcObserveBroker, qcPhaseListenerMayFollow, qcRecordLiveSessionLoss, qcSameBrokerTruth, qcStopDemoOutcome, qcUserDisconnectAfter, qcUserDisconnectHolds, type QcBrokerObservation, type QcBrokerTruth, type QcFollowState, type QcUserDisconnect, qcShouldDisconnectForDemo, qcShouldFollowDevicePhase, qcVirtualSessionIsReady, qcVisibleStatusNotice, qcWatchConnectStall, runtimeHasSynchronizedQc, waitForSynchronizedQc, qcReconcilePhysicalDevices, type QcConnectStall, syncProgressAt, syncProgressFinishMs } from "./qc-readiness";
-import { DEFAULT_BROKER_TRAY_STATUS, summarizeUpdaterRelay, type BrokerTrayStatus, type DeviceInfoState, type SettingsState, type WorkspaceState } from "./app-window-content";
+import { isQcConnectionFailure, qcConnectionDuringBrokerPhase, qcAutomaticConnectHeld, qcConnectionIsVerified, QC_BROKER_TRUTH_UNKNOWN, QC_CONNECT_STALL_MS, QC_FOLLOW_DEMO_ATTEMPTS, QC_FOLLOW_INITIAL, qcBackgroundDeviceLive, qcDisconnectOutcome, qcFollowAfterUserConnect, qcFollowBroker, qcInventoryDeviceReady, qcInventoryWhenUnreachable, qcLatchUserDisconnect, qcObserveBroker, qcPhaseListenerMayFollow, qcRecordLiveSessionLoss, qcSameBrokerTruth, qcStopDemoOutcome, qcUserDisconnectAfter, qcUserDisconnectHolds, type QcBrokerObservation, type QcBrokerTruth, type QcFollowState, type QcUserDisconnect, qcShouldDisconnectForDemo, qcShouldFollowDevicePhase, qcVirtualSessionIsReady, qcVisibleStatusNotice, qcWatchConnectStall, runtimeHasSynchronizedQc, waitForSynchronizedQc, qcReconcilePhysicalDevices, qcKeepRuntime, type QcConnectStall, syncProgressAt, syncProgressFinishMs } from "./qc-readiness";
+import { DEFAULT_BROKER_TRAY_STATUS, sameBrokerTrayStatus, summarizeUpdaterRelay, type BrokerTrayStatus, type DeviceInfoState, type SettingsState, type WorkspaceState } from "./app-window-content";
 import { brokerTray, changeBrokerTray } from "./tauri-transport";
-import { callTauri } from "./tauri-invoke.ts";
+import { callTauri, withTimeout } from "./tauri-invoke.ts";
 import appPackage from "../package.json";
 import QRCode from "qrcode";
 import { qcLiveSessionCanObserveState, qcStreamRestartClearsBulkOperation } from "@qc-remote/ui";
@@ -42,6 +44,8 @@ const initialConnection: ConnectionState = {
 
 const storedAccessMode = (): ControlAccessMode => readControlAccessMode(localStorage);
 const appVersion = appPackage.version;
+/** A LOCAL status read that takes longer than this counts as failed, so one hung read cannot stop every later refresh. */
+const LOCAL_STATUS_READ_TIMEOUT_MS = 15_000;
 const publicRelayEndpoint = QC_BRAND.publicRelayEndpoint;
 export function App() {
   const { connection, setConnection, attempts: connectionAttempts } = useQcConnectionWorkflow(initialConnection);
@@ -131,6 +135,13 @@ export function App() {
   const [otherMcpStatusRefreshFailed, setOtherMcpStatusRefreshFailed] = useState(false);
   const [localPanelOpen, setLocalPanelOpen] = useState(false);
   const [localIntegrationAction, setLocalIntegrationAction] = useState<"claude" | "chatgpt" | "remove-chatgpt" | "antigravity" | "remove-antigravity" | "lm-studio" | "remove-lm-studio" | "jan" | "remove-jan" | "other" | null>(null);
+  // The single-flight guard reads this ref, which is set in the same tick as the click;
+  // the state above is for drawing and is stale until the next render.
+  const localActionRef = useRef<typeof localIntegrationAction>(null);
+  const setLocalAction = useCallback((action: typeof localIntegrationAction) => {
+    localActionRef.current = action;
+    setLocalIntegrationAction(action);
+  }, []);
   // Every LOCAL result is reported twice: once inside the provider card the
   // user is looking at, and once in the status strip that mirrors it.
   const [localAccessStatus, setLocalAccessStatus] = useState<LocalAccessStatus>();
@@ -215,6 +226,9 @@ export function App() {
   const [fullScreen, setFullScreen] = useState(Boolean(document.fullscreenElement));
   const [appMenuOpen, setAppMenuOpen] = useState(false);
   const [connectionEvents, setConnectionEvents] = useState<ConnectionEvent[]>([{ at: new Date().toISOString(), event: "app-start", result: "info", detail: `${QC_BRAND.appName} started; waiting for the desktop runtime.` }]);
+  const logConnectionEvent = useCallback((entry: Omit<ConnectionEvent, "at">) => {
+    setConnectionEvents((events) => appendConnectionEvent(events, { at: new Date().toISOString(), ...entry }));
+  }, []);
   const autoConnectStarted = useRef(false);
   const liveSyncFailures = useRef(0);
   const [physicalQcDevices, setPhysicalQcDevices] = useState<PhysicalQcDevice[]>([]);
@@ -359,7 +373,7 @@ export function App() {
     // The loss also restarts the live measurement, so a drop another path
     // heals before any poll sees it is not counted as live time.
     recordLiveSessionLoss();
-    setConnectionEvents((events) => [...events, { at: new Date().toISOString(), event: "live-health-failed", result: "failure", detail: cause }]);
+    logConnectionEvent({ event: "live-health-failed", result: "failure", detail: cause });
     // Loss revokes hardware readiness, never selects a simulated target.
     // The existing inventory follow can resume the broker's next live session.
     showDisconnectedRef.current(`The live connection was lost: ${cause}`);
@@ -445,16 +459,8 @@ export function App() {
   const { undoAvailable: deviceUndoAvailable, redoAvailable: deviceRedoAvailable, undo: undoLastAction, redo: redoLastAction } = deviceUndo;
   const demoSession = connection.demo || connection.source === "virtual";
   const expressionWorkflow = useExpressionAssignment({
-    commandSessionKey: deviceWorkflowSession.commandSessionKey,
-    lifetime: qcController.lifetime,
+    ...deviceWorkflowSession,
     gateway: activeGateway,
-    sessionKey: `${demoDeviceSession.source}:${snapshot.stateVersion?.session ?? ""}:${sessionReady}:${nativeStateStream.current ?? ""}`,
-    captureSessionCurrent: () => {
-      const attempt = connectionAttempts.capture();
-      const source = demoDeviceSession.source;
-      const stream = nativeStateStream.current;
-      return () => attempt.current() && demoDeviceSession.source === source && nativeStateStream.current === stream;
-    },
     snapshot,
     connected: sessionReady,
     pending: commandPending,
@@ -465,17 +471,12 @@ export function App() {
     fail: actionFailed
   });
   const deviceSettingsWorkflow = useDeviceSettingsWorkflow({
-    lifetime: qcController.lifetime,
+    ...deviceWorkflowSession,
     ioSettingsError: snapshot.ioSettingsError,
-    commandSessionKey: deviceWorkflowSession.commandSessionKey,
     gateway: activeGateway,
+    // Hardware-keyed on purpose, unlike the shared key: these are the unit's own
+    // settings, so they follow the live device (deviceReady), not Demo readiness.
     sessionKey: `${connection.source}:${snapshot.stateVersion?.session ?? ""}:${deviceReady}:${nativeStateStream.current ?? ""}`,
-    captureSessionCurrent: () => {
-      const attempt = connectionAttempts.capture();
-      const source = demoDeviceSession.source;
-      const stream = nativeStateStream.current;
-      return () => attempt.current() && demoDeviceSession.source === source && nativeStateStream.current === stream;
-    },
     connected: sessionReady,
     pending: commandPending,
     setPending: setWorkflowPending,
@@ -494,12 +495,7 @@ export function App() {
   const tunerWorkflow = useTunerWorkflow({ ...deviceWorkflowSession, gateway: activeGateway, connected: sessionReady, pending: commandPending, setPending: setWorkflowPending, notice: setNotice, fail: actionFailed });
   const looperWorkflow = useLooperXWorkflow({ ...deviceWorkflowSession, gateway: activeGateway, connected: sessionReady, pending: commandPending, setPending: setWorkflowPending, notice: setNotice, fail: actionFailed });
   const midiOutWorkflow = usePresetMidiOutWorkflow({ lifetime: qcController.lifetime, gateway: activeGateway, snapshot, demo: connection.demo || connection.source === "virtual", onSaved: reconcileWorkflowSnapshot,
-    captureSessionCurrent: () => {
-      const attempt = connectionAttempts.capture();
-      const source = demoDeviceSession.source;
-      const stream = nativeStateStream.current;
-      return () => attempt.current() && demoDeviceSession.source === source && nativeStateStream.current === stream;
-    }
+    captureSessionCurrent: deviceWorkflowSession.captureSessionCurrent
   });
   const modesWorkflow = useModesConfigurationWorkflow({ ...deviceWorkflowSession, gateway: activeGateway, connected: sessionReady, pending: commandPending, setPending: setWorkflowPending, notice: setNotice, fail: actionFailed });
   const ioEqWorkflow = useIoEqWorkflows({ ...deviceWorkflowSession, gateway: activeGateway, connected: sessionReady, pending: commandPending, setPending: setWorkflowPending, notice: setNotice, fail: actionFailed, snapshot });
@@ -618,7 +614,7 @@ export function App() {
     if (qcStreamRestartClearsBulkOperation(reason)) {
       setDeviceBulkBlocking(false);
     }
-    setConnectionEvents((events) => [...events, { at: new Date().toISOString(), event: reason === "restarted" ? "state-stream-restarted" : "state-stream-interrupted", result: "warning", detail: reason === "restarted" ? "The device state producer changed; restoring the current preset state." : "Some live updates were missed; restoring the current preset state." }]);
+    logConnectionEvent({ event: reason === "restarted" ? "state-stream-restarted" : "state-stream-interrupted", result: "warning", detail: reason === "restarted" ? "The device state producer changed; restoring the current preset state." : "Some live updates were missed; restoring the current preset state." });
     // useNativeStateRecovery owns the checked snapshot. Its revision poll runs
     // after this frame has been reduced and only while deviceReady permits
     // reads, so it cannot race the replacement frame or a suspend/bulk event.
@@ -641,23 +637,21 @@ export function App() {
         pendingNativeStateRecovery.current = undefined;
         reportedNativeStateRecoveryFailure.current = undefined;
         setConnection((state) => ({ ...state, lastSync: new Date().toISOString() }));
-        setConnectionEvents((events) => [...events, {
-          at: new Date().toISOString(),
+        logConnectionEvent({
           event: "state-stream-resynchronized",
           result: "success",
           detail: `${result.snapshot.presetLocation} · ${result.snapshot.presetName} is up to date.`
-        }]);
+        });
         return;
       }
       if (reportedNativeStateRecoveryFailure.current === result.revision) return;
       reportedNativeStateRecoveryFailure.current = result.revision;
       const detail = result.error instanceof Error ? result.error.message : String(result.error);
-      setConnectionEvents((events) => [...events, {
-        at: new Date().toISOString(),
+      logConnectionEvent({
         event: "state-stream-resync-failed",
         result: "failure",
         detail
-      }]);
+      });
     }
   });
 
@@ -816,8 +810,8 @@ export function App() {
     const attempt = connectionAttempts.capture();
     void tauriTransport.runtimeStatus().then((status) => {
       if (!attempt.current()) return;
-      setRuntime(status);
-      setConnectionEvents((current) => [...current, { at: new Date().toISOString(), event: "runtime-ready", result: status.gatewayAvailable ? "success" : "warning", detail: status.message || (status.gatewayAvailable ? "Device gateway is available." : "Device gateway is unavailable.") }]);
+      setRuntime((current) => qcKeepRuntime(current, status));
+      logConnectionEvent({ event: "runtime-ready", result: status.gatewayAvailable ? "success" : "warning", detail: status.message || (status.gatewayAvailable ? "Device gateway is available." : "Device gateway is unavailable.") });
     }).catch((error: Error) => { if (attempt.current()) setNotice(error.message); });
     return () => {
       if (syncProgressTimer.current !== undefined) window.clearInterval(syncProgressTimer.current);
@@ -838,7 +832,7 @@ export function App() {
       try {
         const status = await tauriTransport.runtimeStatus();
         if (cancelled || !attempt.current()) return;
-        setRuntime(status);
+        setRuntime((current) => qcKeepRuntime(current, status));
         if (connectionRef.current.phase === "ready" && !connectionRef.current.demo && connectionRef.current.source === "device") {
           if (!runtimeHasSynchronizedQc(status)) {
             beginLiveRecovery(status.usbDiagnostics?.detail || status.message || "The Quad Cortex is not synchronized");
@@ -1047,24 +1041,27 @@ export function App() {
     const epoch = relayConnectorMountEpoch.current;
     const current = () => relayConnectorMounted.current && epoch === relayConnectorMountEpoch.current && relayConnectorMutation.current === token;
     setRelayUnlinkingGrantId(grantId);
+    let outcome: ConnectorUnlinkOutcome = "cancelled";
     try {
-      if (!await appPrompts.confirm(`Unlink ${connector.name}? Its Remote MCP authorization will be revoked immediately.`) || !current()) return;
-      const connectors = await publicRelay.unlinkConnector(grantId);
-      if (!current()) return;
-      setRelayConnectors(connectors);
-      setRelayConnectorsError(undefined);
-      setNotice(`${connector.name} unlinked from Remote MCP.`);
-    } catch (error) {
-      if (!current()) return;
-      actionFailed(error);
-      setRelayConnectorsError(error instanceof Error ? error.message : String(error));
+      outcome = await runConnectorUnlink({
+        confirm: () => appPrompts.confirm(`Unlink ${connector.name}? Its Remote MCP authorization will be revoked immediately.`),
+        unlink: () => publicRelay.unlinkConnector!(grantId),
+        current,
+        onUnlinked: (connectors) => {
+          setRelayConnectors(connectors);
+          setRelayConnectorsError(undefined);
+          setNotice(`${connector.name} unlinked from Remote MCP.`);
+        },
+        onFailed: actionFailed
+      });
     } finally {
       if (relayConnectorMutation.current === token) {
         relayConnectorMutation.current = undefined;
         relayConnectorRead.current += 1;
         if (relayConnectorMounted.current) {
           setRelayUnlinkingGrantId(undefined);
-          if (epoch !== relayConnectorMountEpoch.current) void refreshRelayConnectors();
+          // A failed unlink may or may not have taken effect: read the list again.
+          if (epoch !== relayConnectorMountEpoch.current || connectorsNeedRefreshAfter(outcome)) void refreshRelayConnectors();
         }
       }
     }
@@ -1225,6 +1222,8 @@ export function App() {
         return;
       }
       if (/^[1-8]$/.test(event.key)) event.ctrlKey ? void chooseScene(Number(event.key) - 1) : void pressFootswitch(Number(event.key) - 1);
+      // The remaining Grid keys are plain keys: Ctrl+B, Ctrl+T and the like belong to the host.
+      if (!isPlainGridKey(event)) return;
       if (event.key === "[") void navigateBank(-1);
       if (event.key === "]") void navigateBank(1);
       if (event.key.toLowerCase() === "t") event.shiftKey ? void deviceViews.open("tuner") : tapTempo();
@@ -1254,7 +1253,7 @@ export function App() {
     clearUndo();
     presetWorkflow.resetCache();
     setSelectedBlockId("");
-    setConnectionEvents((events) => [...events, { at: new Date().toISOString(), event: "demo-device-suspended", result: "info", detail: "The demo device was set aside; its presets stay saved on this computer." }]);
+    logConnectionEvent({ event: "demo-device-suspended", result: "info", detail: "The demo device was set aside; its presets stay saved on this computer." });
     return true;
   };
 
@@ -1280,9 +1279,9 @@ export function App() {
   };
   const showDisconnected = (reason: string, keepExplicitDemo = false, providerAlreadyRetiring = false) => {
     if (!keepExplicitDemo) demoDeviceSession.useDevice();
-    if (!keepExplicitDemo && !providerAlreadyRetiring) void withdrawDemoProvider().catch(error => setConnectionEvents(events => [...events, {
-      at: new Date().toISOString(), event: "demo-provider-withdraw-failed", result: "failure", detail: String(error)
-    }]));
+    if (!keepExplicitDemo && !providerAlreadyRetiring) void withdrawDemoProvider().catch(error => logConnectionEvent({
+      event: "demo-provider-withdraw-failed", result: "failure", detail: String(error)
+    }));
     nativeStateAvailable.current = false;
     setDeviceHeldInBackground(false);
     stopSyncProgressAnimation();
@@ -1323,7 +1322,7 @@ export function App() {
     // Retire only the old provider. Never clear or take over the new broker's
     // selection, start a broker, or open Demo as a result of this observation.
     await withdrawDemoProvider();
-    setConnectionEvents(events => [...events, { at: new Date().toISOString(), event: "demo-ended-broker-restart", result: "warning", detail }]);
+    logConnectionEvent({ event: "demo-ended-broker-restart", result: "warning", detail });
     return { selectionEpoch };
   };
 
@@ -1370,7 +1369,7 @@ export function App() {
     nativeStateStream.current = undefined;
     gridRepair.current = createGridRepairCoordinator();
     nativeStateAvailable.current = false;
-    setConnectionEvents((current) => [...current, { at: new Date().toISOString(), event: mode === "reset" ? "reset-started" : "connection-started", result: "pending", detail: mode === "reset" ? "Restarting the private gateway session and USB handshake." : "Discovering the gateway and opening the Quad Cortex session." }]);
+    logConnectionEvent({ event: mode === "reset" ? "reset-started" : "connection-started", result: "pending", detail: mode === "reset" ? "Restarting the private gateway session and USB handshake." : "Discovering the gateway and opening the Quad Cortex session." });
     stopSyncProgressAnimation();
     showSyncProgress(null);
     // Gray, with no bar, until HID enumeration finds a Quad Cortex. The bar
@@ -1412,13 +1411,13 @@ export function App() {
       awaitingDetection.current = false;
       if (next.phase === "ready") {
         reconnectAfterCurrentAttempt.current = false;
-        setConnectionEvents((events) => [...events, { at: new Date().toISOString(), event: "gateway-connected", result: "success", detail: next.detail }]);
+        logConnectionEvent({ event: "gateway-connected", result: "success", detail: next.detail });
         beginSyncProgress();
         const syncing = { ...next, phase: "syncing" as const, detail: "Quad Cortex connected; reading the active preset…", lastSync: undefined };
         connectionRef.current = syncing;
         setConnection(syncing);
         setNotice(syncing.detail);
-        setConnectionEvents((events) => [...events, { at: new Date().toISOString(), event: "preset-sync-started", result: "pending", detail: "Reading the active preset, routes, scenes, assignments, and parameter state." }]);
+        logConnectionEvent({ event: "preset-sync-started", result: "pending", detail: "Reading the active preset, routes, scenes, assignments, and parameter state." });
         liveSyncFailures.current = 0;
         presetWorkflow.resetCache();
         const current = await tauriTransport.currentSnapshot();
@@ -1446,7 +1445,7 @@ export function App() {
         if (!runtimeHasSynchronizedQc(verifiedRuntime)) {
           throw new Error(verifiedRuntime.usbDiagnostics?.detail || "The Quad Cortex preset is not synchronized");
         }
-        setRuntime(verifiedRuntime);
+        setRuntime((current) => qcKeepRuntime(current, verifiedRuntime));
         setSnapshot(synchronized);
         setSelectedBlockId("");
         await finishSyncProgress(attempt);
@@ -1456,11 +1455,11 @@ export function App() {
         connectionRef.current = ready;
         setConnection(ready);
         showSyncProgress(null);
-        setConnectionEvents((events) => [...events, { at: new Date().toISOString(), event: "preset-sync-complete", result: "success", detail: `${synchronized.presetLocation} · ${synchronized.presetName} synchronized successfully.` }]);
+        logConnectionEvent({ event: "preset-sync-complete", result: "success", detail: `${synchronized.presetLocation} · ${synchronized.presetName} synchronized successfully.` });
       } else {
         stopSyncProgressAnimation();
         showSyncProgress(null);
-        setConnectionEvents((events) => [...events, { at: new Date().toISOString(), event: "connection-incomplete", result: "warning", detail: next.detail }]);
+        logConnectionEvent({ event: "connection-incomplete", result: "warning", detail: next.detail });
         if (next.phase === "disconnected" || next.phase === "searching") {
           showDisconnected(next.detail);
         } else {
@@ -1478,7 +1477,7 @@ export function App() {
       const detail = error instanceof Error ? error.message : String(error);
       stopSyncProgressAnimation();
       showSyncProgress(null);
-      setConnectionEvents((events) => [...events, { at: new Date().toISOString(), event: "connection-failed", result: "failure", detail }]);
+      logConnectionEvent({ event: "connection-failed", result: "failure", detail });
       showDisconnected(detail);
     }
   };
@@ -1509,7 +1508,7 @@ export function App() {
       connectionRef.current = disconnecting;
       setConnection(disconnecting);
       setNotice(disconnecting.detail);
-      setConnectionEvents((events) => [...events, { at: new Date().toISOString(), event: "disconnect-started", result: "pending", detail: "Closing the live device and gateway session." }]);
+      logConnectionEvent({ event: "disconnect-started", result: "pending", detail: "Closing the live device and gateway session." });
       try {
         await withdrawDemoProvider(true);
         if (!attempt.current() || !operationCurrent()) return;
@@ -1533,10 +1532,10 @@ export function App() {
         setNotice(outcome.notice);
         if (outcome.closed) {
           showDisconnected(outcome.notice);
-          setConnectionEvents((events) => [...events, { at: new Date().toISOString(), event: "disconnected", result: "success", detail: outcome.notice }]);
+          logConnectionEvent({ event: "disconnected", result: "success", detail: outcome.notice });
           return;
         }
-        setConnectionEvents((events) => [...events, { at: new Date().toISOString(), event: "disconnect-left-open", result: "warning", detail: outcome.notice }]);
+        logConnectionEvent({ event: "disconnect-left-open", result: "warning", detail: outcome.notice });
         try {
           const verifiedRuntime = await tauriTransport.runtimeStatus();
           if (!attempt.current() || !operationCurrent()) return;
@@ -1545,7 +1544,7 @@ export function App() {
           }
           const current = await tauriTransport.currentSnapshot();
           if (!attempt.current() || !operationCurrent()) return;
-          setRuntime(verifiedRuntime);
+          setRuntime((current) => qcKeepRuntime(current, verifiedRuntime));
           clearUndo();
           presetWorkflow.resetCache();
           setSnapshot(current);
@@ -1556,13 +1555,13 @@ export function App() {
           connectionRef.current = ready;
           setConnection(ready);
           setNotice(outcome.notice);
-          setConnectionEvents((events) => [...events, { at: new Date().toISOString(), event: "device-kept-live", result: "warning", detail: `${outcome.notice}. The Quad Cortex stays live in this window; no reconnect was needed.` }]);
+          logConnectionEvent({ event: "device-kept-live", result: "warning", detail: `${outcome.notice}. The Quad Cortex stays live in this window; no reconnect was needed.` });
         } catch (error) {
           if (!attempt.current() || !operationCurrent()) return;
           // Not restored: the latch stays held and the reason stays on screen.
           const detail = error instanceof Error ? error.message : String(error);
           setNotice(outcome.notice);
-          setConnectionEvents((events) => [...events, { at: new Date().toISOString(), event: "device-kept-live-failed", result: "warning", detail: `${outcome.notice}. Live could not be restored without a reconnect: ${detail}` }]);
+          logConnectionEvent({ event: "device-kept-live-failed", result: "warning", detail: `${outcome.notice}. Live could not be restored without a reconnect: ${detail}` });
         }
       } catch (error) {
         if (!attempt.current() || !operationCurrent()) return;
@@ -1570,7 +1569,7 @@ export function App() {
         const failed = { phase: "needs-attention" as const, detail, demo: true, source: "device" as const };
         connectionRef.current = failed;
         setConnection(failed);
-        setConnectionEvents((events) => [...events, { at: new Date().toISOString(), event: "disconnect-failed", result: "failure", detail }]);
+        logConnectionEvent({ event: "disconnect-failed", result: "failure", detail });
         setNotice(detail);
       }
     } finally { operationLease.release(); }
@@ -1594,7 +1593,7 @@ export function App() {
         return;
       }
       unlisten.push(...stops);
-      if (typeof navigator !== "undefined" && /Mac/.test(navigator.platform)) {
+      if (desktopPlatform === "macOS") {
         void macosMenuEventsReady().catch((error: unknown) => {
           console.error("QC Remote could not activate macOS menu actions:", error);
         });
@@ -1648,7 +1647,7 @@ export function App() {
     stopSyncProgressAnimation();
     showSyncProgress(null);
     resetCommands();
-    setConnectionEvents((events) => [...events, { at: new Date().toISOString(), event: "demo-device-starting", result: "pending", detail: "Opening the demo device saved on this computer." }]);
+    logConnectionEvent({ event: "demo-device-starting", result: "pending", detail: "Opening the demo device saved on this computer." });
     try {
       if (closeDeviceSession) await tauriTransport.disconnect().catch(() => undefined);
       if (!attempt.current()) return;
@@ -1680,7 +1679,7 @@ export function App() {
             }).catch(() => undefined);
           }
           if (!ready && message && appOperationMounted.current) {
-            setConnectionEvents(events => [...events, { at: new Date().toISOString(), event: "demo-mcp-unavailable", result: "info", detail: `Demo access is unavailable: ${message}` }]);
+            logConnectionEvent({ event: "demo-mcp-unavailable", result: "info", detail: `Demo access is unavailable: ${message}` });
             if (published && demoDeviceSession.source === "virtual" && demoDeviceSession.virtual === demo) {
               // The provider really ended: do not show a usable Demo without
               // MCP, but never turn that failure into an implicit QC choice.
@@ -1724,7 +1723,7 @@ export function App() {
       setNotice(keepDeviceInBackground
           ? `${state.detail} ${current.presetLocation} · ${current.presetName} loaded from this computer. The Quad Cortex stays connected in the background; select its USB tab to return to it.`
           : `${state.detail} ${current.presetLocation} · ${current.presetName} loaded from this computer.`);
-      setConnectionEvents((events) => [...events, { at: new Date().toISOString(), event: "demo-device-started", result: "success", detail: keepDeviceInBackground ? "Demo device active in this window and MCP. The Quad Cortex stays connected in the background; nothing is sent to it while the demo is active." : "Demo device active in this window and MCP. Edits are saved on this computer; nothing is sent to a Quad Cortex." }]);
+      logConnectionEvent({ event: "demo-device-started", result: "success", detail: keepDeviceInBackground ? "Demo device active in this window and MCP. The Quad Cortex stays connected in the background; nothing is sent to it while the demo is active." : "Demo device active in this window and MCP. Edits are saved on this computer; nothing is sent to a Quad Cortex." });
     } catch (error) {
       if (!attempt.current()) return;
       const detail = error instanceof Error ? error.message : String(error);
@@ -1743,7 +1742,7 @@ export function App() {
       connectionRef.current = failed;
       setConnection(failed);
       setNotice(failed.detail);
-      setConnectionEvents((events) => [...events, { at: new Date().toISOString(), event: "demo-device-failed", result: "failure", detail }]);
+      logConnectionEvent({ event: "demo-device-failed", result: "failure", detail });
     } finally {
       if (demoOpenToken.current === demoOpen) setDemoPending(false);
       if (attempt.current() && reconnectAfterCurrentAttempt.current
@@ -1795,7 +1794,7 @@ export function App() {
     connectionRef.current = idle;
     setConnection(idle);
     setNotice(idle.detail);
-    setConnectionEvents((events) => [...events, { at: new Date().toISOString(), event: "demo-device-stopped", result: "info", detail: idle.detail }]);
+    logConnectionEvent({ event: "demo-device-stopped", result: "info", detail: idle.detail });
   };
 
   /**
@@ -1832,7 +1831,7 @@ export function App() {
         const current = await tauriTransport.currentSnapshot();
         if (!attempt.current() || !operationCurrent()) return;
         demoDeviceSession.useDevice();
-        setRuntime(verifiedRuntime);
+        setRuntime((current) => qcKeepRuntime(current, verifiedRuntime));
         clearUndo();
         presetWorkflow.resetCache();
         nativeStateAvailable.current = false;
@@ -1843,14 +1842,14 @@ export function App() {
         setConnection(ready);
         setDeviceHeldInBackground(false);
         setNotice(`Switched back to the Quad Cortex. ${current.presetLocation} · ${current.presetName} resumed from the background.`);
-        setConnectionEvents((events) => [...events, { at: new Date().toISOString(), event: "device-resumed", result: "success", detail: "Switched back to the Quad Cortex that stayed connected in the background; no reconnect was needed." }]);
+        logConnectionEvent({ event: "device-resumed", result: "success", detail: "Switched back to the Quad Cortex that stayed connected in the background; no reconnect was needed." });
       } catch (error) {
         if (!attempt.current() || !operationCurrent()) return;
         const detail = error instanceof Error ? error.message : String(error);
         // The background session did not survive. Show Disconnected, never
         // silently reopen Demo after the user chose the physical device.
         setDeviceHeldInBackground(false);
-        setConnectionEvents((events) => [...events, { at: new Date().toISOString(), event: "device-resume-failed", result: "failure", detail }]);
+        logConnectionEvent({ event: "device-resume-failed", result: "failure", detail });
         showDisconnected(detail);
       }
     } finally { operationLease.release(); }
@@ -2063,7 +2062,7 @@ export function App() {
     },
     // Details are for the on-screen log only: they can contain preset names,
     // filesystem paths and native error text. Copy/issue must be as private as export.
-    events: connectionEvents.slice(-100).map(({ at, event }) => ({ at, event }))
+    events: connectionEvents.slice(-DIAGNOSTICS_EVENT_COUNT).map(({ at, event }) => ({ at, event }))
   });
 
   // The clipboard path for the Feedback window: the same report the export
@@ -2079,7 +2078,7 @@ export function App() {
   const exportDiagnostics = async (): Promise<string> => {
     const result = await diagnosticsFiles.export(buildDiagnosticsReport());
     if (result.cancelled) return "Diagnostics export cancelled.";
-    setConnectionEvents((events) => [...events, { at: new Date().toISOString(), event: "diagnostics-exported", result: "success", detail: "A redacted diagnostic report was exported." }]);
+    logConnectionEvent({ event: "diagnostics-exported", result: "success", detail: "A redacted diagnostic report was exported." });
     return `Redacted diagnostics exported as ${result.name}.`;
   };
 
@@ -2163,7 +2162,7 @@ export function App() {
       showSyncProgress(null);
       recordLiveSessionLoss();
       const detail = `the Quad Cortex did not answer within ${QC_CONNECT_STALL_MS / 1000} s`;
-      setConnectionEvents((events) => [...events, { at: new Date().toISOString(), event: "connection-stalled", result: "failure", detail }]);
+      logConnectionEvent({ event: "connection-stalled", result: "failure", detail });
       showDisconnected(detail);
     }
   };
@@ -2195,19 +2194,18 @@ export function App() {
       followDemoGaveUpNoticed.current = true;
       const detail = `The broker reports the Quad Cortex ready, but ${QC_FOLLOW_DEMO_ATTEMPTS} automatic connections did not synchronize it. Staying on the demo device; select its USB tab or Connect to try again.`;
       setNotice(detail);
-      setConnectionEvents((events) => [...events, { at: new Date().toISOString(), event: "automatic-connect-paused", result: "warning", detail }]);
+      logConnectionEvent({ event: "automatic-connect-paused", result: "warning", detail });
     } else if (!step.demoGaveUp) followDemoGaveUpNoticed.current = false;
     if (step.connect) void connectOnDetection.current();
   };
 
   useEffect(() => {
-    const recovering = connection.phase === "needs-attention" && connection.detail.startsWith("Live synchronization");
-    if (!((connection.phase === "ready" && !connection.demo && connection.source === "device") || recovering)) return;
-    if (!recovering && nativeStateAvailable.current) return;
+    if (!(connection.phase === "ready" && !connection.demo && connection.source === "device")) return;
+    if (nativeStateAvailable.current) return;
     let cancelled = false;
     let timer: number | undefined;
-    const schedule = (delay = recovering ? 500 : 250) => {
-      if (!recovering && nativeStateAvailable.current) return;
+    const schedule = (delay = 250) => {
+      if (nativeStateAvailable.current) return;
       if (!cancelled) timer = window.setTimeout(() => void synchronize(), delay);
     };
     const synchronize = async () => {
@@ -2219,20 +2217,14 @@ export function App() {
         return;
       }
       try {
-        let verifiedRuntime = runtime;
-        const recovered = recovering || liveSyncFailures.current >= 2;
+        const recovered = liveSyncFailures.current >= 2;
         const current = await qcController.readSnapshot(async () => {
           const incoming = await tauriTransport.currentSnapshot();
-          verifiedRuntime = recovering ? await tauriTransport.runtimeStatus() : runtime;
           if (cancelled) throw new SupersededPresetOperation();
-          if (recovering && !runtimeHasSynchronizedQc(verifiedRuntime)) {
-            throw new Error(verifiedRuntime?.usbDiagnostics?.detail || "The Quad Cortex preset is not synchronized");
-          }
           // Preserve newer volume samples delivered by the native event stream.
           return {...incoming, masterVolume: recovered ? incoming.masterVolume : snapshotRef.current.masterVolume};
         });
         if (cancelled) return;
-        if (verifiedRuntime) setRuntime(verifiedRuntime);
         liveSyncFailures.current = 0;
         setSelectedBlockId((selected) => current.blocks.some((block) => block.id === selected) ? selected : "");
         if (recovered) {
@@ -2241,7 +2233,7 @@ export function App() {
           connectionRef.current = ready;
           setConnection(ready);
           setNotice(detail);
-          setConnectionEvents((events) => [...events, { at: new Date().toISOString(), event: "live-sync-recovered", result: "success", detail }]);
+          logConnectionEvent({ event: "live-sync-recovered", result: "success", detail });
         }
       } catch (error) {
         if (cancelled) return;
@@ -2277,17 +2269,17 @@ export function App() {
     try {
       if (!deviceReady || commandPending) return;
       setNotice("Refreshing complete device state…");
-      setConnectionEvents((events) => [...events, { at: new Date().toISOString(), event: "refresh-started", result: "pending", detail: "Reading the complete active preset state from the device." }]);
+      logConnectionEvent({ event: "refresh-started", result: "pending", detail: "Reading the complete active preset state from the device." });
       try {
         const current = await qcController.readSnapshot(() => tauriTransport.currentSnapshot());
         if (!operationCurrent()) return;
         setConnection((state) => ({ ...state, lastSync: new Date().toISOString() }));
         setNotice("Live preset state refreshed.");
-        setConnectionEvents((events) => [...events, { at: new Date().toISOString(), event: "refresh-complete", result: "success", detail: `${current.presetLocation} · ${current.presetName} refreshed successfully.` }]);
+        logConnectionEvent({ event: "refresh-complete", result: "success", detail: `${current.presetLocation} · ${current.presetName} refreshed successfully.` });
       } catch (error) {
         if (!operationCurrent() || error instanceof SupersededPresetOperation) return;
         const detail = error instanceof Error ? error.message : String(error);
-        setConnectionEvents((events) => [...events, { at: new Date().toISOString(), event: "refresh-failed", result: "failure", detail }]);
+        logConnectionEvent({ event: "refresh-failed", result: "failure", detail });
         actionFailed(error);
       }
     } finally { operationLease.release(); }
@@ -2449,7 +2441,7 @@ export function App() {
     const version = trayStatusReadVersion.current;
     try {
       const status = await brokerTray.status();
-      if (version === trayStatusReadVersion.current && !trayChangePending.current) setBrokerTrayStatus(status);
+      if (version === trayStatusReadVersion.current && !trayChangePending.current) setBrokerTrayStatus((current) => sameBrokerTrayStatus(current, status) ? current : status);
     } catch (error) {
       if (version === trayStatusReadVersion.current && !trayChangePending.current) {
         setBrokerTrayStatus((current) => ({ ...current, lastError: error instanceof Error ? error.message : String(error) }));
@@ -2519,7 +2511,7 @@ export function App() {
     },
     setBrokerTrayEnabled: async (enabled) => {
       const status = await applyBrokerTrayChange(() => brokerTray.setEnabled(enabled));
-      const isMacOS = typeof navigator !== "undefined" && /Mac/.test(navigator.platform);
+      const isMacOS = desktopPlatform === "macOS";
       if (isMacOS) {
         return status.trayStopping ? "Background broker stopping; it will exit within five seconds."
           : status.trayEnabled ? "Menu bar item and background broker enabled." : "Menu bar item hidden; background broker disabled.";
@@ -2616,7 +2608,7 @@ export function App() {
     const current = captureLocalStatusRead("claude");
     if (!current()) return { ok: false } as const;
     try {
-      const nextStatus = await localClientPackages.claudeDesktopStatus();
+      const nextStatus = await withTimeout(localClientPackages.claudeDesktopStatus(), LOCAL_STATUS_READ_TIMEOUT_MS, "A status read");
       if (!current()) return { ok: false } as const;
       setClaudeExtensionStatus(nextStatus);
       setClaudeStatusRefreshFailed(false);
@@ -2636,7 +2628,7 @@ export function App() {
     const current = captureLocalStatusRead("chatgpt");
     if (!current()) return false;
     try {
-      const nextStatus = await localClientPackages.chatgptStatus();
+      const nextStatus = await withTimeout(localClientPackages.chatgptStatus(), LOCAL_STATUS_READ_TIMEOUT_MS, "A status read");
       if (!current()) return false;
       setChatgptIntegrationStatus(nextStatus);
       setChatgptStatusRefreshFailed(false);
@@ -2654,7 +2646,7 @@ export function App() {
     const current = captureLocalStatusRead("antigravity");
     if (!current()) return false;
     try {
-      const nextStatus = await localClientPackages.antigravityStatus();
+      const nextStatus = await withTimeout(localClientPackages.antigravityStatus(), LOCAL_STATUS_READ_TIMEOUT_MS, "A status read");
       if (!current()) return false;
       setAntigravityIntegrationStatus(nextStatus);
       setAntigravityStatusRefreshFailed(false);
@@ -2670,7 +2662,7 @@ export function App() {
     const current = captureLocalStatusRead("lm-studio");
     if (!current()) return false;
     try {
-      const nextStatus = await localClientPackages.lmStudioStatus();
+      const nextStatus = await withTimeout(localClientPackages.lmStudioStatus(), LOCAL_STATUS_READ_TIMEOUT_MS, "A status read");
       if (!current()) return false;
       setLmStudioIntegrationStatus(nextStatus);
       setLmStudioStatusRefreshFailed(false);
@@ -2686,7 +2678,7 @@ export function App() {
     const current = captureLocalStatusRead("jan");
     if (!current()) return false;
     try {
-      const nextStatus = await localClientPackages.janStatus();
+      const nextStatus = await withTimeout(localClientPackages.janStatus(), LOCAL_STATUS_READ_TIMEOUT_MS, "A status read");
       if (!current()) return false;
       setJanIntegrationStatus(nextStatus);
       setJanStatusRefreshFailed(false);
@@ -2707,7 +2699,7 @@ export function App() {
     const current = captureLocalStatusRead("access");
     if (!current()) return false;
     try {
-      const nextStatus = await localAccess.status();
+      const nextStatus = await withTimeout(localAccess.status(), LOCAL_STATUS_READ_TIMEOUT_MS, "A status read");
       if (!current()) return false;
       setLocalAccessStatus(nextStatus);
       return true;
@@ -2724,7 +2716,7 @@ export function App() {
     const current = captureLocalStatusRead("other");
     if (!current()) return false;
     try {
-      const nextStatus = await localClientPackages.otherMcpStdioSetup();
+      const nextStatus = await withTimeout(localClientPackages.otherMcpStdioSetup(), LOCAL_STATUS_READ_TIMEOUT_MS, "A status read");
       if (!current()) return false;
       setOtherMcpStatus(nextStatus);
       setOtherMcpStatusRefreshFailed(false);
@@ -2819,9 +2811,9 @@ export function App() {
    * approval instruction.
    */
   const installClaudeDesktopExtension = async () => {
-    if (localIntegrationAction) return;
+    if (localActionRef.current) return;
     const updatingInstalledExtension = Boolean(claudeExtensionStatus?.installedVersion);
-    setLocalIntegrationAction("claude");
+    setLocalAction("claude");
     setClaudeApprovalLapsed(false);
     beginLocal(updatingInstalledExtension
       ? "Updating the QC Remote extension in Claude Desktop…"
@@ -2843,7 +2835,7 @@ export function App() {
     } catch (error) {
       failLocal("Claude Desktop", error, claudeRetryLabel());
     } finally {
-      setLocalIntegrationAction(null);
+      setLocalAction(null);
     }
   };
 
@@ -2885,9 +2877,9 @@ export function App() {
   };
 
   const installChatgptLocalIntegration = async () => {
-    if (localIntegrationAction) return;
+    if (localActionRef.current) return;
     const retry = chatgptRetryLabel();
-    setLocalIntegrationAction("chatgpt");
+    setLocalAction("chatgpt");
     beginLocal("Pairing ChatGPT / Codex…");
     try {
       const result = await localClientPackages.installChatgpt();
@@ -2909,13 +2901,13 @@ export function App() {
     } catch (error) {
       failLocal("ChatGPT", error, retry);
     } finally {
-      setLocalIntegrationAction(null);
+      setLocalAction(null);
     }
   };
 
   const removeChatgptLocalIntegration = async () => {
-    if (localIntegrationAction) return false;
-    setLocalIntegrationAction("remove-chatgpt");
+    if (localActionRef.current) return false;
+    setLocalAction("remove-chatgpt");
     beginLocal("Unpairing ChatGPT / Codex…");
     try {
       const result = await localClientPackages.removeChatgpt();
@@ -2939,7 +2931,7 @@ export function App() {
       failLocal("ChatGPT", error, "Unpair");
       return false;
     } finally {
-      setLocalIntegrationAction(null);
+      setLocalAction(null);
     }
   };
 
@@ -2998,9 +2990,9 @@ export function App() {
   };
 
   const installAntigravityLocalIntegration = async () => {
-    if (localIntegrationAction) return;
+    if (localActionRef.current) return;
     const retry = antigravityRetryLabel();
-    setLocalIntegrationAction("antigravity");
+    setLocalAction("antigravity");
     beginLocal("Pairing Google Antigravity…");
     try {
       const result = await localClientPackages.installAntigravity();
@@ -3019,13 +3011,13 @@ export function App() {
     } catch (error) {
       failLocal("Google Antigravity", error, retry);
     } finally {
-      setLocalIntegrationAction(null);
+      setLocalAction(null);
     }
   };
 
   const removeAntigravityLocalIntegration = async () => {
-    if (localIntegrationAction) return false;
-    setLocalIntegrationAction("remove-antigravity");
+    if (localActionRef.current) return false;
+    setLocalAction("remove-antigravity");
     beginLocal("Unpairing Google Antigravity…");
     try {
       await localClientPackages.removeAntigravity();
@@ -3036,7 +3028,7 @@ export function App() {
       failLocal("Google Antigravity", error, "Unpair");
       return false;
     } finally {
-      setLocalIntegrationAction(null);
+      setLocalAction(null);
     }
   };
 
@@ -3051,9 +3043,9 @@ export function App() {
   };
 
   const installLmStudioLocalIntegration = async () => {
-    if (localIntegrationAction) return;
+    if (localActionRef.current) return;
     const retry = lmStudioRetryLabel();
-    setLocalIntegrationAction("lm-studio");
+    setLocalAction("lm-studio");
     beginLocal(`Pairing ${lmStudioName}…`);
     try {
       const result = await localClientPackages.installLmStudio();
@@ -3073,13 +3065,13 @@ export function App() {
     } catch (error) {
       failLocal(lmStudioName, error, retry);
     } finally {
-      setLocalIntegrationAction(null);
+      setLocalAction(null);
     }
   };
 
   const removeLmStudioLocalIntegration = async () => {
-    if (localIntegrationAction) return false;
-    setLocalIntegrationAction("remove-lm-studio");
+    if (localActionRef.current) return false;
+    setLocalAction("remove-lm-studio");
     beginLocal(`Unpairing ${lmStudioName}…`);
     try {
       await localClientPackages.removeLmStudio();
@@ -3090,7 +3082,7 @@ export function App() {
       failLocal(lmStudioName, error, "Unpair");
       return false;
     } finally {
-      setLocalIntegrationAction(null);
+      setLocalAction(null);
     }
   };
 
@@ -3126,9 +3118,9 @@ export function App() {
   };
 
   const installJanLocalIntegration = async () => {
-    if (localIntegrationAction) return;
+    if (localActionRef.current) return;
     const retry = janRetryLabel();
-    setLocalIntegrationAction("jan");
+    setLocalAction("jan");
     beginLocal("Pairing Jan…");
     try {
       const result = await localClientPackages.installJan();
@@ -3140,13 +3132,13 @@ export function App() {
     } catch (error) {
       failLocal("Jan", error, retry);
     } finally {
-      setLocalIntegrationAction(null);
+      setLocalAction(null);
     }
   };
 
   const removeJanLocalIntegration = async () => {
-    if (localIntegrationAction) return false;
-    setLocalIntegrationAction("remove-jan");
+    if (localActionRef.current) return false;
+    setLocalAction("remove-jan");
     beginLocal("Unpairing Jan…");
     try {
       await localClientPackages.removeJan();
@@ -3157,7 +3149,7 @@ export function App() {
       failLocal("Jan", error, "Unpair");
       return false;
     } finally {
-      setLocalIntegrationAction(null);
+      setLocalAction(null);
     }
   };
 
@@ -3181,8 +3173,8 @@ export function App() {
   };
 
   const copyOtherMcpSetup = async () => {
-    if (localIntegrationAction) return;
-    setLocalIntegrationAction("other");
+    if (localActionRef.current) return;
+    setLocalAction("other");
     beginLocal("Copying the STDIO connection…");
     try {
       const setup = await localClientPackages.otherMcpStdioSetup();
@@ -3196,7 +3188,7 @@ export function App() {
         detail: error instanceof Error ? error.message : String(error)
       });
     } finally {
-      setLocalIntegrationAction(null);
+      setLocalAction(null);
     }
   };
 
@@ -3306,7 +3298,7 @@ export function App() {
       case "select-mode-2": void chooseModeSlot(2); break;
       case "export-preset-library": setNotice("Preset-library export will use untouched native .pb files; the raw-file transfer is not enabled yet."); break;
       case "device-backup": void createDeviceBackup(); break;
-      case "toggle-fullscreen": void (document.fullscreenElement ? document.exitFullscreen?.() : document.documentElement.requestFullscreen?.()); break;
+      case "toggle-fullscreen": void Promise.resolve(document.fullscreenElement ? document.exitFullscreen?.() : document.documentElement.requestFullscreen?.()).catch(actionFailed); break;
       case "undo": void undoLastAction(); break;
       case "redo": void redoLastAction(); break;
       case "copy-preset": copyCurrentPreset(); break;
@@ -3317,7 +3309,7 @@ export function App() {
       case "paste-setlist": void pasteSetlist(); break;
       case "copy-block-settings": void copySelectedBlockSettings(); break;
       case "paste-block-settings": void pasteSelectedBlockSettings(); break;
-      case "exit": void exitApp(); break;
+      case "exit": void exitApp().catch(actionFailed); break;
       default: item satisfies never;
     }
   };

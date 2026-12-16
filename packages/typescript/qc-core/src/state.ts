@@ -1,45 +1,16 @@
-import { QC_MAXIMUM_TEMPO_BPM, QC_MINIMUM_TEMPO_BPM, QC_PRESETS_PER_SETLIST, type GridBlock, type GridRoute, type PresetSnapshot, type QcStateUpdate } from "@qc-remote/client";
+import { QC_MAXIMUM_TEMPO_BPM, QC_MINIMUM_TEMPO_BPM, QC_PRESETS_PER_SETLIST, QC_SCENE_COUNT, type GridBlock, type GridRoute, type PresetSnapshot, type QcStateUpdate } from "@qc-remote/client";
 import { adoptModelPresetCatalog } from "./model-preset-catalog.ts";
 import { samePresetAddress } from "./preset-address.ts";
 export type { QcStateUpdate } from "@qc-remote/client";
+
+/** How long an optimistic command outranks contradicting device state before the device wins. */
+export const QC_OPTIMISTIC_COMMAND_GRACE_MS = 3_000;
 
 export type PendingBypassIntent = { bypassed: boolean; issuedAt: number; commandId?: number };
 export type PendingBypassIntents = Map<string, PendingBypassIntent>;
 
 export function bypassAddress(row: number, column: number): string {
   return `${row}:${column}`;
-}
-
-/** Record the latest optimistic state so an older device echo cannot undo it. */
-export function markPendingBypass(pending: PendingBypassIntents, row: number, column: number, bypassed: boolean, issuedAt = Date.now()): void {
-  pending.set(bypassAddress(row, column), { bypassed, issuedAt });
-}
-
-/** Record every bypass transition produced by one optimistic snapshot update. */
-export function recordPendingBypassChanges(
-  before: PresetSnapshot,
-  after: PresetSnapshot,
-  pending: PendingBypassIntents,
-  issuedAt = Date.now()
-): string[] {
-  const beforeByAddress = new Map(before.blocks.map((block) => [bypassAddress(block.row, block.column), block]));
-  const changed: string[] = [];
-  for (const block of after.blocks) {
-    const key = bypassAddress(block.row, block.column);
-    const previous = beforeByAddress.get(key);
-    if (previous && previous.bypassed !== block.bypassed && block.bypassed !== undefined) {
-      markPendingBypass(pending, block.row, block.column, block.bypassed, issuedAt);
-      changed.push(key);
-    }
-  }
-  return changed;
-}
-
-/** Clear only the intents belonging to a failed command, preserving newer taps. */
-export function clearPendingBypassChanges(pending: PendingBypassIntents, addresses: readonly string[], issuedAt: number): void {
-  for (const address of addresses) {
-    if (pending.get(address)?.issuedAt === issuedAt) pending.delete(address);
-  }
 }
 
 /**
@@ -51,7 +22,7 @@ export function reconcilePendingBypass(
   state: QcStateUpdate,
   pending: PendingBypassIntents,
   now = Date.now(),
-  graceMs = 3_000,
+  graceMs = QC_OPTIMISTIC_COMMAND_GRACE_MS,
   observationStartedAt = state.observedAt ?? now
 ): QcStateUpdate | null {
   const accept = (row: number, column: number, bypassed: boolean): boolean => {
@@ -105,7 +76,7 @@ export function reconcileQcStateUpdates(
   states: readonly QcStateUpdate[],
   pending: PendingBypassIntents,
   now = Date.now(),
-  graceMs = 3_000
+  graceMs = QC_OPTIMISTIC_COMMAND_GRACE_MS
 ): QcStateUpdate[] {
   const reconciled: QcStateUpdate[] = [];
   for (const state of states) {
@@ -121,7 +92,7 @@ export function reduceQcStateFrame(
   states: readonly QcStateUpdate[],
   pending: PendingBypassIntents,
   now = Date.now(),
-  graceMs = 3_000
+  graceMs = QC_OPTIMISTIC_COMMAND_GRACE_MS
 ): { snapshot: PresetSnapshot; states: QcStateUpdate[] } {
   const reconciled = reconcileQcStateUpdates(states, pending, now, graceMs);
   return { snapshot: applyQcStateUpdates(snapshot, reconciled), states: reconciled };
@@ -133,7 +104,7 @@ export function reconcilePresetSnapshot(
   pending: PendingBypassIntents,
   observedAt = Date.now(),
   now = Date.now(),
-  graceMs = 3_000
+  graceMs = QC_OPTIMISTIC_COMMAND_GRACE_MS
 ): PresetSnapshot {
   const update = reconcilePendingBypass(
     { kind: "preset", blocks: incoming.blocks, catalogRefresh: true, observedAt },
@@ -146,6 +117,11 @@ export function reconcilePresetSnapshot(
 
 export function sceneLetter(index: number): string {
   return String.fromCharCode(65 + index);
+}
+
+/** The bank and slot label of a setlist position: `1A` for 0, `1H` for 7, `2A` for 8. */
+export function presetLocationLabel(position: number): string {
+  return `${Math.floor(position / 8) + 1}${sceneLetter(position % 8)}`;
 }
 
 export function selectSceneInSnapshot(snapshot: PresetSnapshot, index: number): PresetSnapshot {
@@ -170,7 +146,7 @@ export function movePresetInSnapshot(snapshot: PresetSnapshot, delta: -1 | 1, na
     ...snapshot,
     presetPosition,
     presetIdentity: undefined,
-    presetLocation: `${Math.floor(presetPosition / 8) + 1}${sceneLetter(presetPosition % 8)}`,
+    presetLocation: presetLocationLabel(presetPosition),
     presetName: name ?? snapshot.presetName
   };
 }
@@ -228,10 +204,18 @@ export function modeSlotIsActive(snapshot: PresetSnapshot, slot: 0 | 1 | 2): boo
   const selected = selectModeSlotInSnapshot(snapshot, slot);
   if (selected === snapshot || selected.mode !== snapshot.mode) return false;
   if (snapshot.mode !== "HYBRID") return true;
-  const expected = selected.footswitchModes;
-  const observed = snapshot.footswitchModes;
-  return expected !== undefined && observed !== undefined && expected.length === observed.length
-    && expected.every((mode, index) => mode === observed[index]);
+  return sameModePair(selected.footswitchModes, snapshot.footswitchModes);
+}
+
+/** A projected block names the same live block only with the same cell and a known, equal model. */
+export function matchesProjection(block: Pick<GridBlock, "row" | "column" | "modelId">, item: Pick<GridBlock, "row" | "column" | "modelId">): boolean {
+  return item.row === block.row && item.column === block.column
+    && item.modelId !== undefined && item.modelId === block.modelId;
+}
+
+/** Ordered footswitch-mode pairs are equal only when both are known and match entry by entry. */
+export function sameModePair(a: PresetSnapshot["footswitchModes"], b: PresetSnapshot["footswitchModes"]): boolean {
+  return a !== undefined && b !== undefined && a.length === b.length && a.every((mode, index) => mode === b[index]);
 }
 
 /** Native revisions compare reductions within one session, never across sessions. */
@@ -260,18 +244,16 @@ function reduceQcStateUpdate(snapshot: PresetSnapshot, state: QcStateUpdate): Pr
       }) };
     if (!state.blocks) return next;
     return { ...next, blocks: next.blocks.map((block) => {
-      const observed = state.blocks!.find((item) => item.row === block.row && item.column === block.column
-        && item.modelId !== undefined && item.modelId === block.modelId);
+      const observed = state.blocks!.find((item) => matchesProjection(block, item));
       return { ...block, bypassed: observed?.bypassed };
     }) };
   }
   if (state.kind === "dirty" && state.dirty !== undefined) return observed({ ...snapshot, dirty: state.dirty }, "dirty");
   if (state.kind === "master" && state.masterVolume !== undefined) {
-    // The contract says a master update is normalized, 0 to 1; a value above 1 is read as a
-    // percentage already, which is a convenience for callers that publish one. The two readings
-    // cannot be told apart for a value of exactly 1 (100% normalized, or 1%), and the scale of
-    // this field is being settled with the other volume and tempo scales.
-    const volume = state.masterVolume <= 1 ? state.masterVolume * 100 : state.masterVolume;
+    // Same reduction as the Rust host (`value.clamp(0.0, 1.0) * 100.0).round() as u32`): the
+    // update is normalized, so it is clamped to 0..1 and a NaN reads as 0, as the Rust cast does.
+    const normalized = Number.isNaN(state.masterVolume) ? 0 : Math.max(0, Math.min(1, state.masterVolume));
+    const volume = normalized * 100;
     return observed({ ...snapshot, masterVolume: Math.round(volume) }, "masterVolume");
   }
   if (state.kind === "mode" && state.mode) return observed({
@@ -292,7 +274,9 @@ function reduceQcStateUpdate(snapshot: PresetSnapshot, state: QcStateUpdate): Pr
     };
   }
   if (state.kind === "sceneColor" && state.index !== undefined && state.color) {
-    const colors = [...(snapshot.sceneColors ?? [])];
+    // Like the Rust reducer, an index outside the eight scenes is ignored.
+    if (!Number.isInteger(state.index) || state.index < 0 || state.index >= QC_SCENE_COUNT) return snapshot;
+    const colors = Array.from({ length: QC_SCENE_COUNT }, (_, index) => snapshot.sceneColors?.[index] ?? "");
     colors[state.index] = state.color;
     const argb = snapshot.sceneColorsArgb && state.rawColor !== undefined
       ? snapshot.sceneColorsArgb.map((value, index) => index === state.index ? state.rawColor! : value)
@@ -307,8 +291,7 @@ function reduceQcStateUpdate(snapshot: PresetSnapshot, state: QcStateUpdate): Pr
   }
   if (state.kind === "bypassBatch" && state.blocks) {
     return { ...snapshot, footswitchStates: state.footswitchStates ?? snapshot.footswitchStates, blocks: snapshot.blocks.map((block) => {
-      const observed = state.blocks!.find((item) => item.row === block.row && item.column === block.column
-        && item.modelId !== undefined && item.modelId === block.modelId);
+      const observed = state.blocks!.find((item) => matchesProjection(block, item));
       return observed ? { ...block, bypassed: observed.bypassed } : block;
     }) };
   }
@@ -346,7 +329,6 @@ function reduceQcStateUpdate(snapshot: PresetSnapshot, state: QcStateUpdate): Pr
     presetLoadMidiOut: state.presetLoadMidiOut ?? snapshot.presetLoadMidiOut
   };
   if (state.kind === "position" && state.position !== undefined) {
-    const bank = Math.floor(state.position / 8) + 1;
     const setlistName = state.setlistKey?.split("/").filter(Boolean).at(-1) ?? snapshot.setlistName;
     return observed({
       ...snapshot,
@@ -354,7 +336,7 @@ function reduceQcStateUpdate(snapshot: PresetSnapshot, state: QcStateUpdate): Pr
       presetIdentity: state.presetIdentity ?? (samePresetAddress(snapshot, {
         setlistKey: state.setlistKey ?? snapshot.setlistKey, presetPosition: state.position
       }) ? snapshot.presetIdentity : undefined),
-      presetLocation: `${bank}${sceneLetter(state.position % 8)}`,
+      presetLocation: presetLocationLabel(state.position),
       setlistKey: state.setlistKey ?? snapshot.setlistKey,
       setlistName
     }, "presetLocation");

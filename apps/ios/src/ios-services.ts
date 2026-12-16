@@ -56,13 +56,32 @@ async function load(): Promise<void> {
   if (loading) return loading;
   const pending = (async () => {
     const raw = (await QCIosNativeBridge.secureGet({ key: storageKey })).value;
-    const value: unknown = raw == null ? {} : JSON.parse(raw);
-    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("The saved sign-in data is invalid.");
+    let value: unknown;
+    try { value = raw == null ? {} : JSON.parse(raw); } catch { value = undefined; }
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      // A corrupt item can never become valid and would fail every later read, sign-in included.
+      // Discard it; the person signs in again. A Keychain read failure above still throws and retries.
+      await QCIosNativeBridge.secureRemove({ key: storageKey });
+      value = {};
+    }
     stored = value as Stored;
     loaded = true;
   })();
   loading = pending;
   try { await pending; } finally { if (loading === pending) loading = undefined; }
+}
+/** Best-effort RFC 7009 revocation before the local copy is dropped. Failure never blocks sign-out. */
+async function revokeStoredTokens(): Promise<void> {
+  const metadata = (stored.discovery as { authorizationServerMetadata?: { revocation_endpoint?: unknown } } | undefined)?.authorizationServerMetadata;
+  const token = stored.tokens?.refresh_token ?? stored.tokens?.access_token;
+  if (typeof metadata?.revocation_endpoint !== "string" || !token) return;
+  try {
+    const endpoint = new URL(metadata.revocation_endpoint);
+    if (endpoint.protocol !== "https:") return;
+    const body = new URLSearchParams({ token, token_type_hint: stored.tokens?.refresh_token ? "refresh_token" : "access_token" });
+    if (stored.client?.client_id) body.set("client_id", stored.client.client_id);
+    await remoteTraffic.fetch(endpoint, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body, signal: AbortSignal.timeout(5_000) });
+  } catch { /* the local sign-out below still proceeds */ }
 }
 async function save(): Promise<void> { await QCIosNativeBridge.secureSet({ key: storageKey, value: JSON.stringify(stored) }); }
 function emit(name: string, value: unknown): void {
@@ -230,9 +249,10 @@ async function invokeRemote(method: string, args: Record<string, unknown>, conte
 const nativePlugin = {
   async scan() {
     await load();
-    if (Capacitor.isNativePlatform()) {
+    // Paired-host mode never uses the direct driver, so do not pay the native capability probe.
+    if (!prefersRemoteHost() && Capacitor.isNativePlatform()) {
       const capabilities = await QCIosNativeBridge.platformCapabilities();
-      if (capabilities.deviceFamily === "ipad" && !prefersRemoteHost()) {
+      if (capabilities.deviceFamily === "ipad") {
         const driver = await QCIosNativeBridge.scanUsbDriver();
         if (driver.available || driver.connected) {
           directIpadSession = Boolean(driver.connected);
@@ -250,9 +270,10 @@ const nativePlugin = {
 
   },
   async connect() {
-    if (Capacitor.isNativePlatform()) {
+    // Paired-host mode never uses the direct driver, so do not pay the native capability probe.
+    if (!prefersRemoteHost() && Capacitor.isNativePlatform()) {
       const capabilities = await QCIosNativeBridge.platformCapabilities();
-      if (capabilities.deviceFamily === "ipad" && !prefersRemoteHost()) {
+      if (capabilities.deviceFamily === "ipad") {
         const driver = await QCIosNativeBridge.scanUsbDriver();
         if (driver.available || directIpadSession) {
           const result = await QCIosNativeBridge.connectUsbDriver();
@@ -379,7 +400,7 @@ export const publicRelay: PublicRelayPort = {
   async usage(): Promise<PublicRelayUsage> { const value = await callTool("get_remote_usage", {}); return { day: value.day ?? "", commands: value.commands ?? 0, lastCommandAt: value.lastCommandAt, platformUsage: value.platformUsage }; },
   async pair() { await connectMcp(); return status(); },
   async start() { await connectMcp(); },
-  async unpair() { await nativePlugin.disconnect(); stored = {}; await save(); return status(); },
+  async unpair() { await nativePlugin.disconnect(); await load(); await revokeStoredTokens(); stored = {}; await save(); return status(); },
   async setAccessMode(value) { mode = value; localStorage.setItem("qc-control.device-access-mode-v1", mode); return status(); },
   browserPairing: {
     async begin() { await connectMcp(); return { expiresAt: Date.now() + 600_000 }; },

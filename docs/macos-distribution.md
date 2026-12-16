@@ -77,7 +77,8 @@ implementation and acceptance before creating a submission candidate:
   sandbox. Preserve explicit user selection and fail with useful diagnostics.
 - Prepare the app record, screenshots from the actual candidate, support and
   privacy URLs, review notes (including hardware access/demo instructions),
-  pricing/territories, and substantiated privacy, age, and export answers.
+  pricing/territories, and substantiated privacy, age, and export answers
+  (export compliance: [macos-export-compliance.md](macos-export-compliance.md)).
   Do not invent legal or privacy attestations.
 
 Apple review approval and public availability are separate from successful
@@ -106,6 +107,16 @@ initialization/tool discovery. Full GUI, login lifecycle, LOCAL pairing,
 USB/network/file acceptance and review metadata remain gates to submission.
 The installed direct-download app and its credentials are not migrated by this
 work. Unit tests and these focused probes alone are not full E2E acceptance.
+
+Store document exports use Foundation's `NSItemReplacementDirectory` on the
+destination volume, followed by `NSFileManager` replacement (or a move for a
+new document). A save-panel grant covers the selected file; creating arbitrary
+temporary siblings beside it fails in the sandbox. The shared document writer
+still reserves its stage exclusively, syncs completed writes before committing,
+and removes owned stages on failure. Direct builds retain their existing writer.
+Signed sandbox GUI acceptance covers new workspace save, overwrite, and opening
+the saved reference snapshot; these checks do not replace the remaining LOCAL,
+remote, and login-item acceptance gates above.
 
 ### Store candidate build and signing
 

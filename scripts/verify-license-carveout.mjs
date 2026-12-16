@@ -34,14 +34,33 @@
 // The functions are exported so other tooling can apply the same rule to the
 // same manifests, including through a directory junction or symlink.
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, posix, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 export const BASE_LICENSE_EXPRESSION = "MIT OR Apache-2.0";
 export const REFERENCE_LICENSE_REF = "LicenseRef-QC-Remote-Reference";
 export const REFERENCE_LICENSE_EXPRESSION = `(${BASE_LICENSE_EXPRESSION}) AND ${REFERENCE_LICENSE_REF}`;
 export const REFERENCE_TERMS_PATH = `LICENSES/${REFERENCE_LICENSE_REF}.txt`;
+
+// Exact third-party source vendored with its own upstream license. Its
+// provenance test verifies every archived file, including this MIT license;
+// it is not a copy of the repository's first-party LICENSE.
+const THIRD_PARTY_PACKAGE_LICENSES = new Map([
+  ["apps/windows/src-tauri/vendor/glib-0.18.5/Cargo.toml", "MIT"],
+  ["apps/windows/src-tauri/vendor/glib-macros-0.18.5/Cargo.toml", "MIT"],
+  ["apps/windows/src-tauri/vendor/gtk3-macros-0.18.2/Cargo.toml", "MIT"],
+  ["apps/windows/src-tauri/vendor/ksni-0.3.7/Cargo.toml", "Unlicense"],
+  ["apps/windows/src-tauri/vendor/tauri-plugin-single-instance-2.5.5/Cargo.toml", "Apache-2.0 OR MIT"]
+]);
+const THIRD_PARTY_LICENSE_FILES = new Set([
+  "apps/windows/src-tauri/vendor/glib-0.18.5/LICENSE",
+  "apps/windows/src-tauri/vendor/glib-macros-0.18.5/LICENSE",
+  "apps/windows/src-tauri/vendor/gtk3-macros-0.18.2/LICENSE",
+  "apps/windows/src-tauri/vendor/ksni-0.3.7/UNLICENSE",
+  "apps/windows/src-tauri/vendor/tauri-plugin-single-instance-2.5.5/LICENSE_APACHE-2.0",
+  "apps/windows/src-tauri/vendor/tauri-plugin-single-instance-2.5.5/LICENSE_MIT"
+]);
 
 const MANIFEST = /(?:^|\/)(?:package\.json|Cargo\.toml)$/;
 
@@ -291,7 +310,8 @@ export function expectedManifestLicenses({ licenseText, trackedFiles, readFile }
   const expected = new Map();
   for (const [manifest, { contained, embedded, dependencies }] of own) {
     expected.set(manifest, {
-      expression: reaches.get(manifest) ? REFERENCE_LICENSE_EXPRESSION : BASE_LICENSE_EXPRESSION,
+      expression: THIRD_PARTY_PACKAGE_LICENSES.get(manifest)
+        ?? (reaches.get(manifest) ? REFERENCE_LICENSE_EXPRESSION : BASE_LICENSE_EXPRESSION),
       contained,
       embedded,
       linked: dependencies.filter((dependency) => reaches.get(dependency))
@@ -319,6 +339,10 @@ export function licenseCarveOutErrors({ licenseText, termsText, trackedFiles, re
   for (const [manifest, { expression, contained, embedded, linked }] of expected) {
     const actual = declaredManifestLicense(manifest, readFile(manifest));
     if (actual === expression) continue;
+    if (THIRD_PARTY_PACKAGE_LICENSES.has(manifest)) {
+      errors.push(`${manifest} declares ${actual || "no license"}, expected its pinned third-party license ${expression}`);
+      continue;
+    }
     const reason = contained.length ? `it contains ${contained[0]}${contained.length > 1 ? ` and ${contained.length - 1} other listed file(s)` : ""}`
       : embedded.length ? `it embeds ${embedded.join(", ")}`
         : linked.length ? `it links or bundles ${linked.join(", ")}, ${linked.length > 1 ? "which ship" : "which ships"} material listed in LICENSE Schedule A or B`
@@ -451,6 +475,7 @@ export function licenseCopyErrors({ trackedFiles, readFile }) {
   const normalize = (file) => readFile(file).replace(/\r\n/g, "\n");
   const tracked = new Set(trackedFiles);
   for (const file of trackedFiles) {
+    if (THIRD_PARTY_LICENSE_FILES.has(file)) continue;
     const canonical = LICENSE_TEXT_COPIES.get(posix.basename(file));
     if (canonical === undefined || file === canonical || !tracked.has(canonical)) continue;
     if (normalize(file) !== normalize(canonical)) errors.push(`${file} differs from ${canonical}; a copy of a license text must equal the repository's`);
@@ -501,7 +526,10 @@ export function currentLicenseCarveOutErrors(root) {
   ];
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+// Compare real paths: reached through a junction or symlink, argv[1] names the
+// link while import.meta.url names the target, and an exact URL comparison
+// would skip main() and exit 0 having checked nothing.
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
   const errors = currentLicenseCarveOutErrors(root);
   if (errors.length) {

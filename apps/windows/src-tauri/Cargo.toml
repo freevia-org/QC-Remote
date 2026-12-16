@@ -14,10 +14,20 @@
 # member.
 [workspace]
 
+[patch.crates-io]
+# glib 0.18.5's VariantStrIter passes an immutable pointer-to-pointer to a C
+# output parameter. Keep the published version and apply the upstream 0.18
+# branch correction; see vendor/glib-0.18.5/PATCH-PROVENANCE.md.
+glib = { path = "vendor/glib-0.18.5" }
+glib-macros = { path = "vendor/glib-macros-0.18.5" }
+gtk3-macros = { path = "vendor/gtk3-macros-0.18.2" }
+ksni = { path = "vendor/ksni-0.3.7" }
+tauri-plugin-single-instance = { path = "vendor/tauri-plugin-single-instance-2.5.5" }
+
 [package]
 name = "qc-remote"
 default-run = "qc-remote"
-version = "1.0.8"
+version = "1.0.16"
 publish = false
 description = "Unofficial modular desktop controller for Quad Cortex"
 edition = "2021"
@@ -60,17 +70,17 @@ axum = "0.8"
 # The loopback MCP listener is served through hyper directly, not
 # `axum::serve`, which offers no request-head timeout. Both are already in the
 # lock file as axum's own dependencies.
-hyper = { version = "=1.12.0", features = ["http1", "server"] }
-hyper-util = { version = "=0.1.21", features = ["server-graceful", "service", "tokio"] }
-base64 = "0.22"
+hyper = { version = "=1.13.1", features = ["http1", "server"] }
+hyper-util = { version = "=0.1.22", features = ["server-graceful", "service", "tokio"] }
+base64 = "0.23"
 # Locates the Documents folder (SHGetKnownFolderPath) for backups a remote or
 # MCP caller asks for. Already in the lock file through Tauri.
-dirs = "6"
+dirs = "7"
 rand = "0.10"
 quadcortex = { path = "../../../packages/rust/quadcortex" }
 qc-relay-client = { path = "../../../packages/rust/qc-relay-client" }
 qc-remote-mcp = { path = "../../../services/rust-mcp" }
-rfd = "0.15"
+rfd = "0.18"
 reqwest = { version = "0.13", features = ["form", "json"] }
 rmcp = { version = "3.2", features = ["server", "transport-io"] }
 serde = { version = "1", features = ["derive"] }
@@ -83,7 +93,7 @@ serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.11"
 subtle = "2"
 tauri = { version = "2", default-features = false, features = ["wry"] }
-tauri-plugin-single-instance = "=2.4.5"
+tauri-plugin-single-instance = "=2.5.5"
 tokio = { version = "1", features = ["io-std", "io-util", "macros", "net", "process", "rt-multi-thread", "sync", "time"] }
 toml_edit = "0.25"
 webbrowser = "1"
@@ -97,8 +107,9 @@ socket2 = { version = "=0.6.5", features = ["all"] }
 
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3.6", default-features = false, features = ["windows-native"] }
-windows-registry = "0.6"
-windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Pipes", "Win32_Networking_WinSock"] }
+windows-registry = "0.101"
+
+windows-sys = { version = "=0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Pipes", "Win32_Networking_WinSock"] }
 qc-windows-midi = { path = "../../../packages/rust/qc-windows-midi" }
 # The broker owns the native tray through windows-sys. The GUI has no direct
 # tray-icon, muda or tao API dependency; Tauri owns its own window/menu graph.
@@ -118,10 +129,23 @@ libc = "0.2"
 tauri = { version = "2", default-features = false, features = ["tray-icon", "image-png"] }
 plist = "1.10"
 
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+# Exercise the patched public iterator API in the Linux Tauri CI job; this is
+# already a transitive runtime dependency through Tauri/Wry on Linux.
+glib = "=0.18.5"
+zbus = { version = "=6.6.0", default-features = false, features = ["default-rt", "service"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+# tests/instance_lock.rs pumps the window messages the single-instance plugin
+# needs. windows-sys 0.101 is no longer unified with Tauri's own copy, so the
+# test names the feature itself.
+windows-sys = { version = "=0.101.0", features = ["Win32_UI_WindowsAndMessaging"] }
+
 [dev-dependencies]
 # Cross-platform TCP backpressure fixtures also run on Linux.
 socket2 = "=0.6.5"
 tower = { version = "0.5", features = ["util"] }
+tauri = { version = "2", default-features = false, features = ["test"] }
 
 # No debuginfo for dependencies in debug builds.
 #

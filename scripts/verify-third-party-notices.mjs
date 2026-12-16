@@ -49,7 +49,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -65,7 +65,7 @@ export const SHIPPED_CARGO_ROOTS = [
   { manifest: 'apps/windows/src-tauri/Cargo.toml', target: 'x86_64-apple-darwin', features: 'tray-sidecar' },
   { manifest: 'apps/windows/src-tauri/Cargo.toml', target: 'aarch64-apple-darwin', features: 'tray-sidecar' },
   { manifest: 'services/device-broker/Cargo.toml', target: 'x86_64-pc-windows-msvc' },
-  { manifest: 'services/device-broker/Cargo.toml', target: 'x86_64-unknown-linux-gnu' },
+  { manifest: 'services/device-broker/Cargo.toml', target: 'x86_64-unknown-linux-gnu', features: 'linux-tray' },
   { manifest: 'services/device-broker/Cargo.toml', target: 'x86_64-apple-darwin' },
   { manifest: 'services/device-broker/Cargo.toml', target: 'aarch64-apple-darwin' },
   { manifest: 'packages/rust/quadcortex-android/Cargo.toml', target: 'aarch64-linux-android' },
@@ -73,8 +73,26 @@ export const SHIPPED_CARGO_ROOTS = [
 export const SHIPPED_NPM_ROOTS = ['apps/windows', 'apps/android'];
 const ALL_CARGO_MANIFESTS = ['Cargo.toml', 'apps/windows/src-tauri/Cargo.toml'];
 
+// These path packages are still third-party components: pinned upstream source
+// archives included in the repository, with documented local backports where noted.
+const VENDORED_CARGO_PACKAGES = new Map([
+  ['glib@0.18.5', 'apps/windows/src-tauri/vendor/glib-0.18.5/Cargo.toml'],
+  ['glib-macros@0.18.5', 'apps/windows/src-tauri/vendor/glib-macros-0.18.5/Cargo.toml'],
+  ['gtk3-macros@0.18.2', 'apps/windows/src-tauri/vendor/gtk3-macros-0.18.2/Cargo.toml'],
+  // Used by the app's shipped Linux tray-sidecar broker.
+  ['ksni@0.3.7', 'apps/windows/src-tauri/vendor/ksni-0.3.7/Cargo.toml'],
+]);
+
+function isThirdPartyCargoPackage(item) {
+  if (item.source !== null && item.source !== undefined) return true;
+  const expectedManifest = VENDORED_CARGO_PACKAGES.get(`${item.name}@${item.version}`);
+  return expectedManifest !== undefined && path.resolve(item.manifest_path) === path.resolve(repoRoot, expectedManifest);
+}
+
 /** Licenses that raise a source-availability obligation for a distributed binary. */
-export const COPYLEFT = /MPL-2\.0|GPL|LGPL|AGPL/i;
+// MPL, the GPL family (LGPL and AGPL contain "GPL"), and the other licences that
+// oblige a distributor of binaries to offer the component's source.
+export const COPYLEFT = /MPL-|GPL|EPL-|CDDL|EUPL|OSL-|CECILL/i;
 
 export const SHIPPED_SECTION = '## Shipped components';
 export const DEVELOPMENT_SECTION = '## Development tooling (not distributed)';
@@ -149,7 +167,7 @@ export function shippedCargoPackages(metadata, rootManifest) {
   const shipped = new Map();
   for (const id of reachable) {
     const item = packages.get(id);
-    if (!item || item.source === null || item.source === undefined) continue; // this repository's own crates
+    if (!item || !isThirdPartyCargoPackage(item)) continue; // this repository's own crates
     shipped.set(`${item.name}@${item.version}`, { name: item.name, version: item.version, license: item.license ?? null });
   }
   return shipped;
@@ -226,7 +244,7 @@ function allCargoPackages(metadataSets) {
   const noLicense = [];
   for (const { metadata, manifest } of metadataSets) {
     for (const item of metadata.packages) {
-      if (item.source === null) continue;
+      if (!isThirdPartyCargoPackage(item)) continue;
       if (!item.license) { noLicense.push(`${item.name} ${item.version} (${manifest})`); continue; }
       addLicense(deps, item.name, item.license);
     }
@@ -553,4 +571,5 @@ function main() {
   );
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main();
+// Real paths, so a junction or symlink cannot make the gate exit 0 unrun.
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) main();

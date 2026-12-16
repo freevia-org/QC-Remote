@@ -3,9 +3,9 @@ import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import type { BlockDetails } from "../../qc-client/src/index.ts";
 import { demoSnapshot } from "../src/device-reference/demo-snapshot.ts";
-import { blockSelectionIntent, emptyBlockEditorSession, parameterDrafts, reduceBlockEditorSession, updateBlockParameter } from "../src/editor.ts";
+import { blockSelectionIntent, emptyBlockEditorSession, parameterDrafts, reduceBlockEditorSession, updateBlockParameters } from "../src/editor.ts";
 import { applyFootswitchPreview, footswitchIntent, footswitchLeds, optimisticallyPressFootswitch } from "../src/footswitch.ts";
-import { applyQcStateUpdate, applyQcStateUpdates, canAdoptNativeState, clearPendingBypassChanges, markPendingBypass, movePresetInSnapshot, reconcilePendingBypass, reconcilePresetSnapshot, reconcileQcStateUpdates, recordPendingBypassChanges, reduceQcStateFrame, selectModeSlotInSnapshot, setBlockBypassInSnapshot, setTempoInSnapshot, type PendingBypassIntents } from "../src/state.ts";
+import { applyQcStateUpdate, applyQcStateUpdates, canAdoptNativeState, movePresetInSnapshot, reconcilePendingBypass, reconcilePresetSnapshot, reduceQcStateFrame, selectModeSlotInSnapshot, setBlockBypassInSnapshot, setTempoInSnapshot, type PendingBypassIntents } from "../src/state.ts";
 import { dispatchSurfaceCommand, surfaceCommand } from "../src/surface-actions.ts";
 import type { ModelPresetCatalogState, ModelPresetSummary } from "../../qc-client/src/index.ts";
 import { buildWorkspaceDocument, saveWorkspaceDocument, type WorkspaceWriter } from "../src/workspace-save.ts";
@@ -215,8 +215,8 @@ test("native MIDI settings replace the matching preset projections", () => {
 
 test("new optimistic bypass intent cannot be rolled back by an older device echo", () => {
   const pending = new Map();
-  markPendingBypass(pending, 0, 1, true, 1_000);
-  markPendingBypass(pending, 0, 1, false, 1_050);
+  pending.set("0:1", { bypassed: true, issuedAt: 1_000 });
+  pending.set("0:1", { bypassed: false, issuedAt: 1_050 });
 
   const stale = reconcilePendingBypass({ kind: "bypassBatch", bypassUpdates: [{ row: 0, column: 1, bypassed: true }] }, pending, 1_100);
   assert.equal(stale, null);
@@ -226,7 +226,7 @@ test("new optimistic bypass intent cannot be rolled back by an older device echo
   assert.deepEqual(acknowledgement, { kind: "bypassBatch", bypassUpdates: [{ row: 0, column: 1, bypassed: false }] });
   assert.equal(pending.size, 0);
 
-  markPendingBypass(pending, 0, 1, true, 2_000);
+  pending.set("0:1", { bypassed: true, issuedAt: 2_000 });
   const enriched = reconcilePendingBypass({
     kind: "preset",
     catalogRefresh: true,
@@ -238,7 +238,7 @@ test("new optimistic bypass intent cannot be rolled back by an older device echo
 
 test("a full snapshot that started before a rapid second tap cannot acknowledge its ABA state", () => {
   const pending: PendingBypassIntents = new Map();
-  markPendingBypass(pending, 0, 0, false, 200);
+  pending.set("0:0", { bypassed: false, issuedAt: 200 });
   const stale = reconcilePendingBypass(
     { kind: "preset", blocks: [{ id: "drive", name: "Drive", kind: "utility", row: 0, column: 0, bypassed: false }] },
     pending,
@@ -261,30 +261,30 @@ test("a full snapshot that started before a rapid second tap cannot acknowledge 
 });
 
 test("native frame batching and optimistic bypass bookkeeping are shared", () => {
-  const pending: PendingBypassIntents = new Map();
+  const coordinator = new QcCommandCoordinator();
   const before = { ...demoSnapshot, blocks: [{ ...demoSnapshot.blocks[0], row: 0, column: 0, bypassed: false }] };
-  const after = { ...before, blocks: [{ ...before.blocks[0], bypassed: true }] };
-  const changed = recordPendingBypassChanges(before, after, pending, 1_000);
-  assert.deepEqual(changed, ["0:0"]);
+  const command = coordinator.beginBypass(before, before.blocks[0].id, true, 1_000);
+  assert.equal(command.snapshot.blocks[0].bypassed, true);
+  assert.equal(coordinator.hasPendingCommands, true);
 
-  const states = reconcileQcStateUpdates([
+  const frame = coordinator.reconcileFrame(command.snapshot, [
     { kind: "bypass", row: 0, column: 0, bypassed: false, observedAt: 900 },
     { kind: "tempo", tempo: 132, observedAt: 1_010 }
-  ], pending, 1_020);
-  const applied = applyQcStateUpdates(after, states);
-  assert.equal(applied.blocks[0].bypassed, true, "a pre-command device echo must be suppressed");
-  assert.equal(applied.tempo, 132);
-  assert.equal(pending.size, 1);
+  ], 1_020);
+  assert.equal(frame.snapshot.blocks[0].bypassed, true, "a pre-command device echo must be suppressed");
+  assert.equal(frame.snapshot.tempo, 132);
+  assert.equal(coordinator.hasPendingCommands, true);
 
-  clearPendingBypassChanges(pending, changed, 999);
-  assert.equal(pending.size, 1, "an older failure must not clear a newer intent");
-  clearPendingBypassChanges(pending, changed, 1_000);
-  assert.equal(pending.size, 0);
+  const newer = coordinator.beginBypass(frame.snapshot, before.blocks[0].id, false, 1_030);
+  coordinator.fail(newer.snapshot, command.token);
+  assert.equal(coordinator.hasPendingCommands, true, "an older failure must not clear a newer intent");
+  coordinator.fail(newer.snapshot, newer.token);
+  assert.equal(coordinator.hasPendingCommands, false);
 });
 
 test("native frames and slow complete reads use shared stale-echo reduction", () => {
   const pending: PendingBypassIntents = new Map();
-  markPendingBypass(pending, 0, 0, true, 1_000);
+  pending.set("0:0", { bypassed: true, issuedAt: 1_000 });
   const before = { ...demoSnapshot, blocks: [{ ...demoSnapshot.blocks[0], row: 0, column: 0, bypassed: true }] };
   const reduced = reduceQcStateFrame(before, [
     { kind: "bypass", row: 0, column: 0, bypassed: false, observedAt: 900 },
@@ -505,10 +505,10 @@ test("parameter editor helpers share open-close and draft rules", () => {
     parameters: [
       { index: 0, name: "Gain", normalizedValue: 0.5, displayValue: "5.0", units: "", type: "float", minimum: 0, maximum: 10, steps: null, sceneMode: false, options: [], writable: true },
       { index: 1, name: "Meter", normalizedValue: null, displayValue: "", units: "", type: "meter", minimum: 0, maximum: 1, steps: null, sceneMode: false, options: [], writable: false }
-    ]
+    ] as unknown as BlockDetails["parameters"]
   };
   assert.deepEqual(parameterDrafts(details), { 0: 0.5 });
-  assert.equal(updateBlockParameter(details, 0, 0.75).parameters[0].normalizedValue, 0.75);
+  assert.equal(updateBlockParameters(details, { 0: 0.75 }).parameters[0].normalizedValue, 0.75);
   assert.equal(blockSelectionIntent("amp", "amp"), "close");
   assert.equal(blockSelectionIntent("amp", "cab"), "open");
 
@@ -864,3 +864,144 @@ test("a model preset catalog event survives the controller's frame reconciliatio
   }
 
 }
+
+test("a failed preset step restores the loaded preset's identity and name", () => {
+  const loaded = { ...demoSnapshot, presetPosition: 3, presetIdentity: "x", presetName: "Loaded", presetLocation: "1D" };
+  const coordinator = new QcCommandCoordinator();
+  const move = coordinator.beginPresetMove(loaded, 1, "Next", 1_000);
+  assert.equal(move.snapshot.presetIdentity, undefined);
+  assert.equal(move.snapshot.presetName, "Next");
+  const failed = coordinator.fail(move.snapshot, move.token);
+  assert.equal(failed.presetPosition, 3);
+  assert.equal(failed.presetLocation, "1D");
+  assert.equal(failed.presetIdentity, "x");
+  assert.equal(failed.presetName, "Loaded");
+});
+
+test("consecutive failed preset steps each restore the original preset", () => {
+  const loaded = { ...demoSnapshot, presetPosition: 3, presetIdentity: "x", presetName: "Loaded", presetLocation: "1D" };
+  const coordinator = new QcCommandCoordinator();
+  let current: typeof demoSnapshot = loaded;
+  for (const delta of [1, -1] as const) {
+    const move = coordinator.beginPresetMove(current, delta, "Other", 1_000);
+    current = coordinator.fail(move.snapshot, move.token);
+    assert.equal(current.presetPosition, 3);
+    assert.equal(current.presetIdentity, "x");
+    assert.equal(current.presetName, "Loaded");
+  }
+});
+
+test("a suppressed position observation becomes the preset step's rollback identity", () => {
+  const loaded = { ...demoSnapshot, presetPosition: 3, presetIdentity: "x", presetName: "Loaded" };
+  const coordinator = new QcCommandCoordinator();
+  const move = coordinator.beginPresetMove(loaded, 1, "Next", 1_000);
+  const frame = coordinator.reconcileFrame(move.snapshot, [
+    { kind: "position", position: 5, presetIdentity: "other", observedAt: 1_005 }
+  ], 1_010);
+  assert.equal(frame.states.length, 0, "the contradicting echo is suppressed");
+  const failed = coordinator.fail(frame.snapshot, move.token);
+  assert.equal(failed.presetPosition, 5);
+  assert.equal(failed.presetIdentity, "other");
+});
+
+test("a bypass intent whose block left the preset is retired instead of polling forever", () => {
+  const base = { ...demoSnapshot, blocks: demoSnapshot.blocks.map((block) => block.id === "amp" ? { ...block, bypassed: false } : block) };
+  const amp = base.blocks.find((block) => block.id === "amp")!;
+  for (const blocks of [base.blocks.filter((block) => block.id !== "amp"), []]) {
+    const coordinator = new QcCommandCoordinator();
+    coordinator.beginBypass(base, "amp", true, 1_000);
+    assert.equal(coordinator.pendingReconciliationDelay(1_000), 3_000);
+    coordinator.reconcileSnapshot({ ...base, blocks }, 4_001, 4_001);
+    assert.equal(coordinator.hasPendingCommands, false);
+    assert.equal(coordinator.pendingReconciliationDelay(4_001), undefined);
+  }
+  const unexpired = new QcCommandCoordinator();
+  unexpired.beginBypass(base, "amp", true, 1_000);
+  unexpired.reconcileSnapshot({ ...base, blocks: [] }, 1_500, 1_500);
+  assert.equal(unexpired.hasPendingCommands, true, "an intent inside its grace window stays pending");
+
+  const removed = new QcCommandCoordinator();
+  const command = removed.beginBypass(base, "amp", true, 1_000);
+  removed.reconcileFrame(command.snapshot, [{ kind: "blockRemoved", row: amp.row, column: amp.column, observedAt: 1_100 }], 1_100);
+  assert.equal(removed.hasPendingCommands, false);
+});
+
+test("master volume updates clamp to the normalized range exactly like the Rust host", () => {
+  const volumeOf = (masterVolume: number) => applyQcStateUpdate(demoSnapshot, { kind: "master", masterVolume }).masterVolume;
+  assert.equal(volumeOf(0.5), 50);
+  assert.equal(volumeOf(1), 100);
+  assert.equal(volumeOf(1.0000001), 100);
+  assert.equal(volumeOf(1.02), 100);
+  assert.equal(volumeOf(57), 100);
+  assert.equal(volumeOf(-0.1), 0);
+  assert.equal(volumeOf(Number.NaN), 0);
+});
+
+test("a scene colour update outside the eight scenes is ignored and a lone one yields a dense list", () => {
+  const bare = { ...demoSnapshot, sceneColors: undefined };
+  for (const index of [8, -1, 1.5]) {
+    assert.equal(applyQcStateUpdate(bare, { kind: "sceneColor", index, color: "#ff0000" }), bare);
+  }
+  const dense = applyQcStateUpdate(bare, { kind: "sceneColor", index: 3, color: "#ff0000" }).sceneColors;
+  assert.equal(dense?.length, 8);
+  assert.equal(dense?.[3], "#ff0000");
+  assert.equal(dense?.[0], "");
+});
+
+test("a non-finite tempo keeps the tempo pulse epoch instead of returning NaN", () => {
+  assert.equal(synchronizeTempoPulseEpoch(1000, 1500, 0, Number.NaN), 1000);
+  assert.equal(synchronizeTempoPulseEpoch(1000, 1500, 0, undefined as unknown as number), 1000);
+  assert.equal(synchronizeTempoPulseEpoch(undefined, 1500, 0, Number.NaN), 1500);
+});
+
+test("a throwing preset lifetime listener does not stop observation or the other listeners", async () => {
+  const { PresetLifetime } = await import("../src/preset-lifetime.ts");
+  const lifetime = new PresetLifetime({ setlistKey: "/a", presetPosition: 0 });
+  const errors = test.mock.method(console, "error", () => {});
+  let ran = 0;
+  lifetime.subscribe(() => { throw new Error("listener failed"); });
+  lifetime.subscribe(() => { ran++; });
+  lifetime.observe({ setlistKey: "/a", presetPosition: 1 });
+  assert.equal(ran, 1);
+  assert.equal(lifetime.version, 1);
+  lifetime.invalidate();
+  assert.equal(ran, 2);
+  assert.equal(errors.mock.callCount(), 2);
+  errors.mock.restore();
+});
+
+test("transport methods reject instead of throwing synchronously when the preset identity is missing", async () => {
+  const transport = createQcGatewayTransport({} as unknown as GatewayTransport, () => demoSnapshot);
+  const unidentified = { ...demoSnapshot, presetIdentity: undefined };
+  let pending: Promise<unknown> | undefined;
+  assert.doesNotThrow(() => { pending = transport.selectScene(1, unidentified); });
+  await assert.rejects(pending!);
+  assert.doesNotThrow(() => { pending = transport.setBypass(99, 99, true, unidentified); });
+  await assert.rejects(pending!, /No block exists/);
+  assert.doesNotThrow(() => { pending = transport.setTempo(120, unidentified); });
+  await assert.rejects(pending!);
+});
+
+test("acknowledge reports a command superseded only by a later command on the same field", () => {
+  const base = { ...demoSnapshot, blocks: demoSnapshot.blocks.map((block) => block.id === "amp" ? { ...block, bypassed: false } : block) };
+  const coordinator = new QcCommandCoordinator();
+  const scene = coordinator.beginScene(base, 2, 1_000);
+  const tempo = coordinator.beginTempo(scene.snapshot, 150, 1_010);
+  assert.equal(coordinator.acknowledge(scene.token), false, "a tempo change does not supersede a scene change");
+  const sceneAgain = coordinator.beginScene(tempo.snapshot, 3, 1_020);
+  assert.equal(coordinator.acknowledge(scene.token), true, "a newer scene command supersedes the older one");
+  coordinator.settle(sceneAgain.token);
+  assert.equal(coordinator.acknowledge(scene.token), true, "still superseded after the newer intent was cleared");
+
+  const other = new QcCommandCoordinator();
+  const amp = other.beginBypass(base, "amp", true, 2_000);
+  const cab = other.beginBypass(amp.snapshot, "cab", true, 2_010);
+  assert.equal(other.acknowledge(amp.token), false, "bypass of another block does not supersede");
+  other.beginBypass(cab.snapshot, "amp", false, 2_020);
+  assert.equal(other.acknowledge(amp.token), true);
+});
+
+test("the bank and slot label has one implementation", async () => {
+  const { presetLocationLabel } = await import("../src/state.ts");
+  assert.deepEqual([0, 7, 8, 255].map(presetLocationLabel), ["1A", "1H", "2A", "32H"]);
+});

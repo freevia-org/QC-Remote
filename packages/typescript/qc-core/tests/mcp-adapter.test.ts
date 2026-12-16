@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { createGatewayClientTransport, GATEWAY_CLIENT_METHODS, GATEWAY_RESULT_KINDS } from '../../qc-client/src/generated-gateway-methods.ts';
-import { APP_MCP_READ_TOOLS, invokeAppMcp, parseAppMcpResult } from '../src/app-mcp-adapter.ts';
+import { APP_MCP_READ_TOOLS, invokeAppMcp, parseAppMcpResult, snakeCaseKey } from '../src/app-mcp-adapter.ts';
 import { SHARED_QC_ACTIONS } from '../src/generated-actions.ts';
 import { controlAccessPermitsAction } from '../src/control-access.ts';
 import { projectAction } from '../../../../services/qc-remote-cloud/src/action-projection.ts';
@@ -22,7 +22,7 @@ function sample(schema: any, index = 0): any {
 function argumentsFor(descriptor: any, action: any): Record<string, unknown> {
   const props = action?.inputSchema.properties ?? {};
   const args = Object.fromEntries(descriptor.params.map((name: string) => {
-    const key = action?.name === 'rename_current_preset' && name === 'name' ? 'new_name' : name.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
+    const key = action?.name === 'rename_current_preset' && name === 'name' ? 'new_name' : snakeCaseKey(name);
     const schema = props[key] ?? {};
     const value = name === 'confirmRename' ? true : sample(schema);
     return [name, typeof value === 'string' && !schema.enum && !schema.const && !schema.pattern?.includes('#') ? `Observed_${name}`.slice(0, schema.maxLength ?? 256) : value];
@@ -36,7 +36,7 @@ const outcome = { accepted: true, verified: false, verification: 'accepted_unver
 function resultFor(rpc: string): any {
   const kind = GATEWAY_RESULT_KINDS[rpc as keyof typeof GATEWAY_RESULT_KINDS];
   if (kind === 'PresetSnapshot') return { presetName: 'Observed', blocks: [] };
-  if (kind === 'DeviceActionResult' || kind === 'DuplicateSetlistResult') return { ...outcome, ...(rpc === 'device.duplicateSetlist' ? { setlistKey: 'Observed' } : {}) };
+  if (kind === 'DeviceActionResult' || (kind as string) === 'DuplicateSetlistResult') return { ...outcome, ...(rpc === 'device.duplicateSetlist' ? { setlistKey: 'Observed' } : {}) };
   return { sentinel: rpc };
 }
 
@@ -221,4 +221,23 @@ test('read-only MCP requests stay compatible without cloud binding support', asy
     confirm: async () => true, callTool: async (_name, args) => { captured = args; return { models: [] }; } });
   assert.equal('expectedBrokerTarget' in captured, false);
   assert.deepEqual(captured.params, { query: null });
+});
+
+test('a lifecycle action that took effect is not reported failed when the follow-up status read fails', async () => {
+  for (const readStatus of [async () => { throw new Error('relay blip'); }, async () => null]) {
+    let statuses = 0;
+    const state = await invokeAppMcp('device.disconnect', {}, { accessMode: 'full', confirm: async () => true, onStatus: () => { statuses++; },
+      callTool: async (name) => name === 'get_qc_status' ? readStatus() : { source: 'device', restarted: true } });
+    assert.equal(state.phase, 'needs-attention');
+    assert.equal(state.brokerTarget, undefined);
+    assert.equal(state.restarted, true);
+    assert.equal(statuses, 0);
+  }
+});
+
+test('action lookups by rpc and by name are unambiguous, so indexed lookup matches the first-match scan', () => {
+  const rpcs = SHARED_QC_ACTIONS.map(action => action.rpc);
+  const names = SHARED_QC_ACTIONS.map(action => action.name);
+  assert.equal(new Set(rpcs).size, rpcs.length, 'no two actions share an rpc');
+  assert.equal(new Set(names).size, names.length, 'no two actions share a name');
 });

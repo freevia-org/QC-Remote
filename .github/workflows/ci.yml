@@ -2,6 +2,12 @@ name: CI
 
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: auto uses a free local runner and otherwise GitHub-hosted; local or hosted forces one
+        type: choice
+        options: [auto, local, hosted]
+        default: auto
 
 permissions:
   contents: read
@@ -9,10 +15,50 @@ permissions:
 # A new run for the same ref supersedes only an active pull request run. Manual
 # dispatches are not cancelled, so an explicitly requested validation completes.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ inputs.runner || 'auto' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Sends each job below to a free local runner, or to a GitHub-hosted one when
+  # the local runner is offline, paused or busy (scripts/pick-runners.mjs).
+  # One local runner per pool runs one job at a time, so a free runner takes
+  # the slowest job first (Windows native tests, then the other Windows jobs;
+  # Android on master, then TypeScript on Linux) and the rest start hosted at
+  # once instead of queueing behind it. The short orchestration jobs always run
+  # hosted. `CI result` requires this job, so a failed pick cannot read green.
+  pick-runners:
+    name: Pick runners
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      runners: ${{ steps.pick.outputs.runners }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            .github/actions
+            scripts
+      - id: pick
+        uses: ./.github/actions/pick-runners
+        with:
+          mode: ${{ inputs.runner || 'auto' }}
+          status-token: ${{ secrets.QC_RUNNER_STATUS_TOKEN }}
+          pools: |
+            rust-windows-app-tests qc-remote-i5-windows windows-latest
+            rust qc-remote-i5-windows windows-latest
+            rust-windows-app-static qc-remote-i5-windows windows-latest
+            rust-windows-app-msrv qc-remote-i5-windows windows-latest
+            rust-msrv qc-remote-i5-windows windows-latest
+            ${{ github.ref == 'refs/heads/master' && 'android qc-remote-i5-linux ubuntu-latest' || '' }}
+            typescript qc-remote-i5-linux ubuntu-latest
+            quadcortex-linux qc-remote-i5-linux ubuntu-latest
+            ${{ github.ref == 'refs/heads/master' && 'cloud-relay qc-remote-i5-linux ubuntu-latest' || '' }}
+            third-party-notices qc-remote-i5-linux ubuntu-latest
+            public-history qc-remote-i5-linux ubuntu-latest
+
   # Decides which jobs a change needs: the native jobs (Rust, Windows app,
   # Android), the TypeScript job and the Cloud relay job. Only a change confined
   # to the matching skip set in scripts/ci-changes.mjs skips a job (legal
@@ -25,7 +71,7 @@ jobs:
   # does not rebuild the native caches either.
   changes:
     name: Select jobs
-    runs-on: qc-remote-i5-linux
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       native: ${{ steps.filter.outputs.native }}
@@ -46,9 +92,9 @@ jobs:
     name: Rust workspace
     # The native jobs run unless the change is confined to the safe set (see
     # `changes`).
-    needs: changes
+    needs: [changes, pick-runners]
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.native != 'false') }}
-    runs-on: qc-remote-i5-windows
+    runs-on: ${{ fromJSON(needs.pick-runners.outputs.runners || '{}')['rust'] || 'windows-latest' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -101,9 +147,9 @@ jobs:
   # toolchain below equal to that `rust-version`.
   rust-msrv:
     name: quadcortex on its declared Rust minimum (1.87)
-    needs: changes
+    needs: [changes, pick-runners]
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.native != 'false') }}
-    runs-on: qc-remote-i5-windows
+    runs-on: ${{ fromJSON(needs.pick-runners.outputs.runners || '{}')['rust-msrv'] || 'windows-latest' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -143,15 +189,57 @@ jobs:
       # Default-feature tests do not verify that graph against the Rust minimum.
       - run: cargo +1.87 test -p quadcortex --features cloud-forward --locked
 
+  # rfd 0.18.0 declares Rust 1.92, so the desktop app's effective floor is
+  # newer than the standalone Quad Cortex library's 1.87 floor above. Keep the
+  # app check separate and run the same shipped broker targets as stable CI.
+  rust-windows-app-msrv:
+    name: Windows desktop app on its Rust minimum (1.92)
+    needs: [changes, pick-runners]
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.native != 'false') }}
+    runs-on: ${{ fromJSON(needs.pick-runners.outputs.runners || '{}')['rust-windows-app-msrv'] || 'windows-latest' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up MSVC build environment
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
+        with:
+          arch: x64
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        with:
+          toolchain: '1.92.0'
+          components: clippy
+          targets: x86_64-pc-windows-msvc
+      - uses: ./.github/actions/cargo-target-dir
+        with:
+          name: windows-app-msrv-1.92
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: ${{ runner.environment == 'github-hosted' }}
+        with:
+          workspaces: apps/windows/src-tauri
+          key: windows-app-msrv-1.92
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - name: Stage check-only sidecar placeholder
+        working-directory: apps/windows/src-tauri
+        shell: pwsh
+        run: |
+          New-Item -ItemType File -Force binaries/qc-device-broker-x86_64-pc-windows-msvc.exe | Out-Null
+      - run: cargo +1.92.0 check --locked
+        working-directory: apps/windows/src-tauri
+      - name: Build the shipped broker executable
+        run: cargo +1.92.0 build --locked --features tray-sidecar --bin qc-device-broker
+        working-directory: apps/windows/src-tauri
+      - run: cargo +1.92.0 clippy --locked --all-targets --features tray-sidecar -- -D warnings
+        working-directory: apps/windows/src-tauri
+
   # The Windows app used to be one 13 to 15 minute job. Its static checks and its
   # native tests share nothing at run time, so they are two jobs that run side by
   # side (the critical path is the tests job, about 9 minutes), and the job named
   # below is the unchanged required context that is green exactly when both are.
   rust-windows-app-static:
     name: Windows app static checks (fmt, check, clippy, broker build)
-    needs: changes
+    needs: [changes, pick-runners]
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.native != 'false') }}
-    runs-on: qc-remote-i5-windows
+    runs-on: ${{ fromJSON(needs.pick-runners.outputs.runners || '{}')['rust-windows-app-static'] || 'windows-latest' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -220,9 +308,9 @@ jobs:
 
   rust-windows-app-tests:
     name: Windows app native tests
-    needs: changes
+    needs: [changes, pick-runners]
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.native != 'false') }}
-    runs-on: qc-remote-i5-windows
+    runs-on: ${{ fromJSON(needs.pick-runners.outputs.runners || '{}')['rust-windows-app-tests'] || 'windows-latest' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -277,7 +365,7 @@ jobs:
       - rust-windows-app-static
       - rust-windows-app-tests
     if: ${{ !cancelled() }}
-    runs-on: qc-remote-i5-linux
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Fail unless both Windows app jobs passed or were skipped together
@@ -289,14 +377,20 @@ jobs:
 
   quadcortex-linux:
     name: Quad Cortex crate docs and Linux tests
-    needs: changes
+    needs: [changes, pick-runners]
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.native != 'false') }}
-    runs-on: qc-remote-i5-linux
+    runs-on: ${{ fromJSON(needs.pick-runners.outputs.runners || '{}')['quadcortex-linux'] || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+      # Self-hosted runner: keep Cargo's own output warm across runs (see the
+      # Windows step above). GitHub-hosted runners restore master's rust-cache.
+      - uses: ./.github/actions/cargo-target-dir
+        with:
+          name: quadcortex-linux
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: ${{ runner.environment == 'github-hosted' }}
         with:
           save-if: ${{ github.ref == 'refs/heads/master' }}
       - run: cargo test -p quadcortex --locked
@@ -308,8 +402,9 @@ jobs:
   # that guards the legal records the native jobs only embed as bytes.
   third-party-notices:
     name: Third-party notices drift check
-    if: ${{ github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
-    runs-on: qc-remote-i5-linux
+    needs: pick-runners
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ${{ fromJSON(needs.pick-runners.outputs.runners || '{}')['third-party-notices'] || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -328,12 +423,12 @@ jobs:
           # toolchain and runner image: restore that one and never save.
           shared-key: quadcortex-linux
           save-if: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       - name: Verify dependency security workflow covers public lockfiles
         run: node --test scripts/security-audit-workflow.test.mjs
-      - run: node --test scripts/verify-third-party-notices.test.mjs scripts/verify-license-carveout.test.mjs scripts/vite-qc-legal-assets.test.mjs
+      - run: node --test scripts/verify-third-party-notices.test.mjs scripts/verify-license-carveout.test.mjs scripts/vite-qc-legal-assets.test.mjs scripts/entry-point-link.test.mjs scripts/glib-backport-provenance.test.mjs
       - run: node scripts/verify-third-party-notices.mjs
       - run: node scripts/verify-license-carveout.mjs
       # Cargo, npm and Android toolchain manifests agreeing with each other and
@@ -343,13 +438,13 @@ jobs:
 
   typescript:
     name: TypeScript packages and apps
-    needs: changes
+    needs: [changes, pick-runners]
     if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && (needs.changes.result != 'success' || needs.changes.outputs.typescript != 'false'))) }}
-    runs-on: qc-remote-i5-linux
+    runs-on: ${{ fromJSON(needs.pick-runners.outputs.runners || '{}')['typescript'] || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -374,13 +469,15 @@ jobs:
 
   public-history:
     name: Public history and path boundary
-    runs-on: qc-remote-i5-linux
+    needs: pick-runners
+    if: ${{ !cancelled() }}
+    runs-on: ${{ fromJSON(needs.pick-runners.outputs.runners || '{}')['public-history'] || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       # Pushes to master are the published history: every reachable commit must
@@ -418,14 +515,14 @@ jobs:
       # needs no install, so this ~10 second job is where a broken filter or a
       # workflow edit that drifts from it fails first.
       - name: CI change filter and workflow wiring tests
-        run: node --test scripts/ci-changes.test.mjs
+        run: node --test scripts/ci-changes.test.mjs scripts/pick-runners.test.mjs
 
   cloud-relay:
     name: Cloud relay (dry-run deploy)
-    needs: changes
+    needs: [changes, pick-runners]
     if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && (needs.changes.result != 'success' || needs.changes.outputs.cloud != 'false') }}
-    runs-on: qc-remote-i5-linux
-    timeout-minutes: 20
+    runs-on: ${{ fromJSON(needs.pick-runners.outputs.runners || '{}')['cloud-relay'] || 'ubuntu-latest' }}
+    timeout-minutes: 30
     # services/qc-remote-cloud is an npm workspace of the root package.json and
     # has no lockfile of its own: install from the root lock and run the
     # workspace's scripts with --workspace. (`npm ci` run from inside the
@@ -453,19 +550,24 @@ jobs:
           mkdir -p "$relay_home/.config"
           printf 'HOME=%s\nXDG_CONFIG_HOME=%s\n' "$relay_home" "$relay_home/.config" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - name: Types, tsc and dry-run deploy (placeholder KV id, no Cloudflare auth)
         run: npm run check --workspace @qc-remote/cloud
+      # The only suite that runs the account-deletion fence and provider-KV
+      # journal inside workerd. Local miniflare storage, mocked network: no
+      # Cloudflare account or network access (wrangler.kv-proxy-test.jsonc).
+      - name: Workers-runtime KV fence tests
+        run: npm run test:workers:kv-proxy --workspace @qc-remote/cloud
 
   android:
     name: Android app (debug build + unit tests)
-    needs: changes
+    needs: [changes, pick-runners]
     if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && (needs.changes.result != 'success' || needs.changes.outputs.native != 'false') }}
-    runs-on: qc-remote-i5-linux
+    runs-on: ${{ fromJSON(needs.pick-runners.outputs.runners || '{}')['android'] || 'ubuntu-latest' }}
     timeout-minutes: 40
     # Deliberately debug-only: no release signing or keystore. Do not set QC_ANDROID_KEYSTORE_BASE64,
     # QC_ANDROID_KEYSTORE, QC_ANDROID_STORE_PASSWORD, QC_ANDROID_KEY_ALIAS,
@@ -475,14 +577,14 @@ jobs:
     # `assembleDebug` on Gradle's own throwaway debug signing.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - name: Build Android web assets and sync Capacitor
         run: npm run android:sync --workspace @qc-remote/android
-      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
@@ -503,7 +605,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
         with:
           targets: aarch64-linux-android, x86_64-linux-android
+      - uses: ./.github/actions/cargo-target-dir
+        with:
+          name: android-debug
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: ${{ runner.environment == 'github-hosted' }}
         with:
           key: android
           save-if: ${{ github.ref == 'refs/heads/master' }}
@@ -525,6 +631,7 @@ jobs:
     needs:
       - rust
       - rust-msrv
+      - rust-windows-app-msrv
       - rust-windows-app-static
       - rust-windows-app-tests
       - rust-windows-app
@@ -534,7 +641,8 @@ jobs:
       - public-history
       - cloud-relay
       - android
-    runs-on: qc-remote-i5-linux
+      - pick-runners
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Fail if any CI job failed or was cancelled

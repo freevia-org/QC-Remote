@@ -190,7 +190,13 @@ fn run(
                 let spawned = std::thread::Builder::new()
                     .name("qc-broker-tray-action".into())
                     .spawn(move || {
-                        let outcome = match action {
+                        // Always report, even if the action panics: the state
+                        // thread's `busy` latch is cleared only by this send,
+                        // and a missing one left every later Connect,
+                        // Disconnect, Unlink and Quit answered "Waiting for the
+                        // previous action to finish" for the life of the
+                        // process.
+                        let outcome = run_action_reporting(|| match action {
                             MenuAction::Connect => handle.reconnect(),
                             MenuAction::Disconnect => handle.disconnect(),
                             // Handled on the state thread above; never a
@@ -215,7 +221,7 @@ fn run(
                                 // user action brings QC Remote back.
                                 handle.quit_by_user(forced)
                             }
-                        };
+                        });
                         let _ = finished.send(outcome.unwrap_or_else(|error| error));
                     });
                 if let Err(error) = spawned {
@@ -231,6 +237,13 @@ fn run(
             }
         }
     }
+}
+
+/// The notice a menu action leaves behind: its own outcome, or, when it
+/// panicked, a plain failure. Never unwinds, so the caller can always report.
+fn run_action_reporting(action: impl FnOnce() -> Result<String, String>) -> Result<String, String> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(action))
+        .unwrap_or_else(|_| Err("The action failed unexpectedly".into()))
 }
 
 fn ui_disconnected(shared: &Shared, handle: &BrokerHandle) {
@@ -309,9 +322,26 @@ fn open_app() -> Result<(), String> {
         .stderr(std::process::Stdio::null());
     command
         .spawn()
-        .map(|_| ())
+        .map(reap_when_it_exits)
         .map_err(|error| format!("Could not open QC Remote: {error}"))
 }
+
+/// A child that exits before its parent stays a zombie on Unix until the
+/// parent waits for it, and the resident broker never otherwise would. The app
+/// often returns at once (it only focuses an existing window), so each "Open
+/// QC Remote" would leave one entry for the life of the broker. Windows needs
+/// nothing: dropping the handle is enough there.
+#[cfg(unix)]
+fn reap_when_it_exits(mut child: std::process::Child) {
+    let _ = std::thread::Builder::new()
+        .name("qc-broker-open-app-reaper".into())
+        .spawn(move || {
+            let _ = child.wait();
+        });
+}
+
+#[cfg(not(unix))]
+fn reap_when_it_exits(_: std::process::Child) {}
 
 fn app_beside(broker: &Path) -> Option<std::path::PathBuf> {
     #[cfg(windows)]
@@ -564,6 +594,92 @@ mod tests {
         );
     }
 
+    /// A host whose remote unlink panics, as an `expect` on that path would.
+    struct PanickingHost;
+
+    impl ResidentHost for PanickingHost {
+        fn start(
+            &self,
+            _: &Path,
+            _: &str,
+            _: DeviceReadinessProbe,
+        ) -> Result<Box<dyn RunningHost>, String> {
+            Err("not under test".into())
+        }
+        fn unlink_remote_session(&self, _: &str) -> Result<RemoteUnlink, String> {
+            panic!("injected unlink failure");
+        }
+    }
+
+    #[test]
+    fn a_panicking_action_reports_and_does_not_leave_the_menu_busy() {
+        assert_eq!(
+            run_action_reporting(|| panic!("boom")),
+            Err("The action failed unexpectedly".into())
+        );
+        assert_eq!(
+            run_action_reporting(|| Ok("done".into())),
+            Ok("done".into())
+        );
+
+        let handle = crate::rpc::test_support::handle();
+        let shared = Arc::new(Shared {
+            snapshot: Mutex::new(Snapshot::default()),
+            wanted: AtomicBool::new(true),
+            registered: AtomicBool::new(true),
+            refreshed: Mutex::new(Instant::now()),
+        });
+        let (actions, received) = mpsc::channel();
+        let ui_shared = Arc::clone(&shared);
+        let host: Arc<dyn ResidentHost> = Arc::new(PanickingHost);
+        let started = Instant::now();
+        let stage = std::sync::atomic::AtomicU32::new(0);
+        // Action one panics on its thread. Action two (a different action, so
+        // its notice cannot be mistaken for the first's) must then be
+        // accepted rather than answered "Waiting for the previous action".
+        run(
+            handle.clone(),
+            Some(host),
+            Arc::clone(&shared),
+            received,
+            Box::new(move || {
+                let detail = ui_shared.snapshot.lock().unwrap().action_detail.clone();
+                let current = stage.load(Ordering::Acquire);
+                assert!(
+                    started.elapsed() < Duration::from_secs(20),
+                    "stage {current} never settled: {detail:?}"
+                );
+                match current {
+                    0 => {
+                        stage.store(1, Ordering::Release);
+                        let _ = actions.send(MenuAction::UnlinkRemoteSession {
+                            session_id: "relay-1".into(),
+                            app: "App".into(),
+                        });
+                    }
+                    1 if detail == "The action failed unexpectedly" => {
+                        stage.store(2, Ordering::Release);
+                        let _ = actions.send(MenuAction::UnlinkLinkedApp {
+                            entry_id: "app-1".into(),
+                            app: "App".into(),
+                        });
+                    }
+                    2 if detail != "The action failed unexpectedly" && detail != "Working…" => {
+                        assert_ne!(
+                            detail, "Waiting for the previous action to finish",
+                            "a panicked action left the menu busy"
+                        );
+                        assert!(detail.starts_with("Unlink failed"), "{detail}");
+                        return NotifyStatus::Retired;
+                    }
+                    _ => {}
+                }
+                NotifyStatus::Alive
+            }),
+        );
+        crate::rpc::test_support::finish(&handle);
+    }
+
     struct OldHost;
 
     impl ResidentHost for OldHost {
@@ -602,6 +718,21 @@ mod tests {
             end_local_session(Some(&OldHost), "stdio-a"),
             "This build's background host cannot end a session"
         );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn an_opened_app_that_exits_at_once_is_reaped_not_left_a_zombie() {
+        let child = std::process::Command::new("true").spawn().unwrap();
+        let pid = child.id();
+        reap_when_it_exits(child);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        // A reaped child is gone from /proc; a zombie keeps its entry.
+        let state = || std::fs::read_to_string(format!("/proc/{pid}/stat")).ok();
+        while state().is_some() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(state().is_none(), "the exited child was never reaped");
     }
 
     #[test]

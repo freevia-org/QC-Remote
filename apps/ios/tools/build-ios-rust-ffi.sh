@@ -5,6 +5,12 @@ if [ -z "${SRCROOT:-}" ] || [ -z "${DERIVED_FILE_DIR:-}" ]; then
   echo "Xcode must provide SRCROOT and DERIVED_FILE_DIR." >&2
   exit 2
 fi
+# Xcode launched from the Dock inherits a minimal PATH, and Homebrew's rust
+# (no iOS targets) can shadow rustup's toolchain. Prefer rustup's cargo, and
+# keep Homebrew paths as a fallback so a Homebrew-installed rustup is found.
+PATH="${HOME}/.cargo/bin:${PATH}:/opt/homebrew/bin:/usr/local/bin"
+export PATH
+
 if ! command -v cargo >/dev/null 2>&1; then
   echo "Rust Cargo is required to build the shared QC iOS runtime." >&2
   exit 2

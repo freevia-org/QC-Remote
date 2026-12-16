@@ -1,6 +1,6 @@
 # QC Remote third-party source availability
 
-QC Remote distributes unmodified executable forms of the components below under the indicated copyleft license. The exact corresponding source version can be downloaded from the versioned archive link shown. The complete applicable license text is included in `THIRD_PARTY-LICENSE-TEXTS.txt`.
+QC Remote distributes each copyleft component below under the indicated license. The exact source archive for each component is linked. The complete applicable license text is included in `THIRD_PARTY-LICENSE-TEXTS.txt`.
 
 If an archive link becomes unavailable, request the exact corresponding source for that distributed version by opening an issue at https://github.com/freevia-org/QC-Remote/issues or by email to security@freevia.org.
 
@@ -9,9 +9,9 @@ Selection rule: this list covers every component of `THIRD_PARTY-LICENSE-INVENTO
 | Component | Exact source archive | Upstream project |
 | --- | --- | --- |
 | cargo:cssparser-macros@0.7.1 | https://crates.io/api/v1/crates/cssparser-macros/0.7.1/download | https://github.com/servo/rust-cssparser |
-| cargo:cssparser@0.37.0 | https://crates.io/api/v1/crates/cssparser/0.37.0/download | https://github.com/servo/rust-cssparser |
+| cargo:cssparser@0.38.0 | https://crates.io/api/v1/crates/cssparser/0.38.0/download | https://github.com/servo/rust-cssparser |
 | cargo:dtoa-short@0.3.5 | https://crates.io/api/v1/crates/dtoa-short/0.3.5/download | https://github.com/upsuper/dtoa-short |
 | cargo:option-ext@0.2.0 | https://crates.io/api/v1/crates/option-ext/0.2.0/download | https://github.com/soc/option-ext.git |
-| cargo:selectors@0.38.0 | https://crates.io/api/v1/crates/selectors/0.38.0/download | https://github.com/servo/stylo |
+| cargo:selectors@0.41.0 | https://crates.io/api/v1/crates/selectors/0.41.0/download | https://github.com/servo/stylo |
 
-QC Remote does not modify these third-party components.
+The source archive links identify the corresponding upstream component releases; project-specific source changes are included in the QC Remote repository.

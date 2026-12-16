@@ -4,7 +4,11 @@ import { samePresetAddress, type PresetAddress } from "./preset-address.ts";
 import {
   applyQcStateUpdate,
   bypassAddress,
+  matchesProjection,
+  QC_OPTIMISTIC_COMMAND_GRACE_MS,
+  sameModePair,
   movePresetInSnapshot,
+  presetLocationLabel,
   reconcilePresetSnapshot,
   reconcilePendingBypass,
   selectModeSlotInSnapshot,
@@ -31,6 +35,9 @@ type ScalarState = {
   previousModeSlots?: PresetSnapshot["modeSlots"];
   previousFootswitchModes?: PresetSnapshot["footswitchModes"];
   previousTempoLedEnabled?: boolean;
+  /** A preset step clears the loaded preset's identity and name; a rollback puts them back. */
+  previousPresetIdentity?: string;
+  previousPresetName?: string;
 };
 
 /** The newest value the device is known to hold, and when it was observed. */
@@ -76,7 +83,7 @@ type FootswitchBase = {
 /** Older than every real observation: a base taken from the pre-intent snapshot. */
 const PRE_INTENT = Number.NEGATIVE_INFINITY;
 
-export const QC_OPTIMISTIC_COMMAND_GRACE_MS = 3_000;
+export { QC_OPTIMISTIC_COMMAND_GRACE_MS };
 
 /** Opaque handle used to settle or safely roll back one optimistic command. */
 export interface QcCommandToken {
@@ -113,6 +120,8 @@ export class QcCommandCoordinator {
   private readonly scalarIntents = new Map<ScalarKey, ScalarIntent>();
   private footswitchBase?: FootswitchBase;
   private nextId = 1;
+  /** The newest command that touched each scalar key or bypass address. */
+  private readonly lastIssued = new Map<string, number>();
   private intentPreset?: PresetAddress;
   private bypassScene?: number;
   private bypassGeneration = 0;
@@ -128,6 +137,7 @@ export class QcCommandCoordinator {
     this.bypassScene = undefined;
     this.bypassGeneration++;
     this.bypassEvidenceGenerations.clear();
+    this.lastIssued.clear();
   }
 
   private observePreset(address: PresetAddress): void {
@@ -210,7 +220,10 @@ export class QcCommandCoordinator {
     // Commands can complete out of order after their optimistic intent has
     // already been replaced and cleared. A stale success then needs one
     // authoritative refresh even though no intent remains to schedule one.
-    const superseded = token.id < this.nextId - 1;
+    // Only a later command on the same field supersedes this one; an unrelated command
+    // must not force a full authoritative read.
+    const superseded = token.scalarRollbacks.some((rollback) => (this.lastIssued.get(rollback.key) ?? 0) > token.id)
+      || token.bypassRollbacks.some((rollback) => (this.lastIssued.get(rollback.address) ?? 0) > token.id);
     for (const rollback of token.scalarRollbacks) {
       const intent = this.scalarIntents.get(rollback.key);
       if (!intent || intent.id === token.id || intent.issuedAt < token.issuedAt) continue;
@@ -299,8 +312,7 @@ export class QcCommandCoordinator {
         const projection = scalar.blocks;
         const complete = scalar.kind === "scene";
         scalar = { ...scalar, blocks: next.blocks.flatMap((block) => {
-          const observed = projection.find((item) => item.row === block.row && item.column === block.column
-            && item.modelId !== undefined && item.modelId === block.modelId);
+          const observed = projection.find((item) => matchesProjection(block, item));
           return complete || observed ? [{ ...block, bypassed: observed?.bypassed }] : [];
         }) };
       }
@@ -315,6 +327,12 @@ export class QcCommandCoordinator {
           this.footswitchEvidenceGeneration++;
           if (this.footswitchBase) this.footswitchBase.states = undefined;
         }
+      }
+      // A removed block can never echo the bypass it was waiting for.
+      if (scalar.kind === "blockRemoved" && scalar.row !== undefined && scalar.column !== undefined) {
+        const address = bypassAddress(scalar.row, scalar.column);
+        this.bypassIntents.delete(address);
+        this.bypassBases.delete(address);
       }
       const bypass = reconcilePendingBypass(scalar, this.bypassIntents, now, graceMs);
       // A contradicting observation suppressed in favor of a newer intent is
@@ -351,6 +369,13 @@ export class QcCommandCoordinator {
       const address = bypassAddress(block.row, block.column);
       if (sceneAccepted && this.bypassIntents.has(address)) this.adoptBypassBase(address, block.bypassed, observedAt);
     }
+    // An intent whose block left the read is never visited above; without this
+    // sweep it would stay pending, and keep the caller polling, indefinitely.
+    for (const [address, intent] of this.bypassIntents) {
+      if (now - intent.issuedAt < graceMs) continue;
+      this.bypassIntents.delete(address);
+      this.bypassBases.delete(address);
+    }
     const footswitch = this.footswitchBase;
     if (sceneAccepted && footswitch && observedAt >= footswitch.observedAt) {
       footswitch.states = incoming.footswitchStates;
@@ -378,6 +403,7 @@ export class QcCommandCoordinator {
     const base = this.scalarIntents.get(key)?.base ?? { ...scalarState(before, key), observedAt: PRE_INTENT };
     const rollback: ScalarRollback = { ...stripObservedAt(base), applied: scalarState(after, key) };
     const token: QcCommandToken = { id: this.nextId++, issuedAt, scalarRollbacks: [rollback], bypassRollbacks: [] };
+    this.lastIssued.set(key, token.id);
     this.scalarIntents.set(key, { id: token.id, key, target: scalarValue(after, key), applied: scalarState(after, key), issuedAt, base } as ScalarIntent);
     return { snapshot: after, token };
   }
@@ -404,6 +430,7 @@ export class QcCommandCoordinator {
       if (scalarValue(before, key) === scalarValue(after, key)) continue;
       const base = this.scalarIntents.get(key)?.base ?? { ...scalarState(before, key), observedAt: PRE_INTENT };
       scalarRollbacks.push({ ...stripObservedAt(base), applied: scalarState(after, key) });
+      this.lastIssued.set(key, id);
       this.scalarIntents.set(key, { id, key, target: scalarValue(after, key), applied: scalarState(after, key), issuedAt, base } as ScalarIntent);
     }
 
@@ -415,6 +442,7 @@ export class QcCommandCoordinator {
       if (previous === block.bypassed || block.bypassed === undefined) continue;
       if (!this.bypassIntents.has(address)) this.bypassBases.set(address, { bypassed: previous, observedAt: PRE_INTENT });
       bypassRollbacks.push({ address, evidenceGeneration: this.bypassEvidenceGenerations.get(address) ?? 0, row: block.row, column: block.column, previous: this.bypassBases.get(address)?.bypassed ?? previous, target: block.bypassed });
+      this.lastIssued.set(address, id);
       this.bypassIntents.set(address, { bypassed: block.bypassed, issuedAt, commandId: id });
     }
     return {
@@ -453,7 +481,7 @@ export class QcCommandCoordinator {
     if (state.kind === "scene" && state.activeScene !== undefined
       && !this.acceptScalar("scene", state.activeScene, state, now, graceMs, { key: "scene", previous: state.activeScene })) return null;
     if (state.kind === "position" && state.position !== undefined
-      && !this.acceptScalar("position", state.position, state, now, graceMs, { key: "position", previous: state.position })) return null;
+      && !this.acceptScalar("position", state.position, state, now, graceMs, { key: "position", previous: state.position, previousPresetIdentity: state.presetIdentity })) return null;
     // A mode frame without its slot table cannot describe the complete state
     // a rollback restores, so it is not adopted as a rollback base.
     if (state.kind === "mode" && state.mode && !this.acceptScalar("mode", state.mode, state, now, graceMs,
@@ -499,8 +527,7 @@ function adoptScalarBase(intent: ScalarIntent, state: ScalarState, observedAt: n
 function modeIntentMatches(intent: ScalarIntent, modes: PresetSnapshot["footswitchModes"]): boolean {
   if (intent.key !== "mode" || intent.target !== "HYBRID") return true;
   const expected = intent.applied.previousFootswitchModes;
-  return expected === undefined || (modes !== undefined && expected.length === modes.length
-    && expected.every((mode, index) => mode === modes[index]));
+  return expected === undefined || sameModePair(expected, modes);
 }
 
 function stripObservedAt(base: ScalarBase): ScalarState {
@@ -514,7 +541,9 @@ function scalarState(snapshot: PresetSnapshot, key: ScalarKey): ScalarState {
     previous: scalarValue(snapshot, key),
     previousModeSlots: key === "mode" ? snapshot.modeSlots : undefined,
     previousFootswitchModes: key === "mode" ? snapshot.footswitchModes : undefined,
-    previousTempoLedEnabled: key === "tempo" ? snapshot.tempoLedEnabled : undefined
+    previousTempoLedEnabled: key === "tempo" ? snapshot.tempoLedEnabled : undefined,
+    previousPresetIdentity: key === "position" ? snapshot.presetIdentity : undefined,
+    previousPresetName: key === "position" ? snapshot.presetName : undefined
   };
 }
 
@@ -558,7 +587,7 @@ function setScalar<K extends ScalarKey>(snapshot: PresetSnapshot, key: K, value:
     ...snapshot,
     presetPosition: position,
     presetIdentity: position === snapshot.presetPosition ? snapshot.presetIdentity : undefined,
-    presetLocation: `${Math.floor(position / 8) + 1}${String.fromCharCode(65 + (position % 8))}`
+    presetLocation: presetLocationLabel(position)
   };
 }
 
@@ -570,5 +599,10 @@ function restoreScalar(snapshot: PresetSnapshot, rollback: ScalarState): PresetS
     footswitchModes: rollback.previousFootswitchModes
   };
   if (rollback.key === "tempo") return { ...restored, tempoLedEnabled: rollback.previousTempoLedEnabled };
+  if (rollback.key === "position") return {
+    ...restored,
+    presetIdentity: rollback.previousPresetIdentity,
+    presetName: rollback.previousPresetName ?? restored.presetName
+  };
   return restored;
 }
