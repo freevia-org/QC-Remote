@@ -103,7 +103,7 @@ zip = { version = "9.0", default-features = false }
 # report's Platform field. Already in the lock file as a transitive dependency
 # of reqwest (through hyper-util), so this adds no crate to the build.
 [target.'cfg(any(windows, target_os = "linux", target_os = "macos"))'.dependencies]
-socket2 = { version = "=0.6.5", features = ["all"] }
+socket2 = { version = "=0.6.7", features = ["all"] }
 
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3.6", default-features = false, features = ["windows-native"] }
@@ -133,7 +133,7 @@ plist = "1.10"
 # Exercise the patched public iterator API in the Linux Tauri CI job; this is
 # already a transitive runtime dependency through Tauri/Wry on Linux.
 glib = "=0.18.5"
-zbus = { version = "=6.6.0", default-features = false, features = ["default-rt", "service"] }
+zbus = { version = "=6.7.0", default-features = false, features = ["default-rt", "service"] }
 
 [target.'cfg(windows)'.dev-dependencies]
 # tests/instance_lock.rs pumps the window messages the single-instance plugin
@@ -143,7 +143,7 @@ windows-sys = { version = "=0.101.0", features = ["Win32_UI_WindowsAndMessaging"
 
 [dev-dependencies]
 # Cross-platform TCP backpressure fixtures also run on Linux.
-socket2 = "=0.6.5"
+socket2 = "=0.6.7"
 tower = { version = "0.5", features = ["util"] }
 tauri = { version = "2", default-features = false, features = ["test"] }
 
