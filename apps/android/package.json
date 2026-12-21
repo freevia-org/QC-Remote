@@ -19,7 +19,7 @@
     "@capacitor/app": "^8.0.0",
     "@capacitor/android": "^8.5.3",
     "@capacitor/core": "^8.5.3",
-    "@capacitor/status-bar": "^8.0.4",
+    "@capacitor/status-bar": "^9.0.2",
     "@qc-remote/client": "0.1.0",
     "@qc-remote/core": "0.1.0",
     "@qc-remote/form-factors": "0.1.0",
