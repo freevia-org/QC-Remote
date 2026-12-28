@@ -2378,7 +2378,7 @@
     {
       "ecosystem": "cargo",
       "name": "libc",
-      "version": "0.2.191",
+      "version": "0.2.192",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/rust-lang/libc",
       "licenseTextHashes": [
@@ -3025,7 +3025,7 @@
     {
       "ecosystem": "cargo",
       "name": "plist",
-      "version": "1.10.5",
+      "version": "1.11.0",
       "license": "MIT",
       "sourceUrl": "https://github.com/ebarnard/rust-plist/",
       "licenseTextHashes": [
@@ -3292,6 +3292,16 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "quick-xml",
+      "version": "0.43.0",
+      "license": "MIT",
+      "sourceUrl": "https://github.com/tafia/quick-xml",
+      "licenseTextHashes": [
+        "12bfa73c9eacbe1e22c772b2cba1f5e3195ae9fafc7773f50493a3e6e306da01"
+      ]
+    },
+    {
+      "ecosystem": "cargo",
       "name": "quinn-proto",
       "version": "0.11.19",
       "license": "MIT OR Apache-2.0",
@@ -3484,7 +3494,7 @@
     {
       "ecosystem": "cargo",
       "name": "rmcp-macros",
-      "version": "3.16.0",
+      "version": "3.17.0",
       "license": "Apache-2.0",
       "sourceUrl": "https://github.com/modelcontextprotocol/rust-sdk/",
       "licenseTextHashes": [
@@ -3494,7 +3504,7 @@
     {
       "ecosystem": "cargo",
       "name": "rmcp",
-      "version": "3.16.0",
+      "version": "3.17.0",
       "license": "Apache-2.0",
       "sourceUrl": "https://github.com/modelcontextprotocol/rust-sdk/",
       "licenseTextHashes": [
@@ -4088,7 +4098,7 @@
     {
       "ecosystem": "cargo",
       "name": "smallvec",
-      "version": "1.16.6",
+      "version": "1.16.7",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/smallvec/smallvec",
       "licenseTextHashes": [
@@ -4478,18 +4488,7 @@
     {
       "ecosystem": "cargo",
       "name": "thiserror-impl",
-      "version": "2.0.20",
-      "license": "MIT OR Apache-2.0",
-      "sourceUrl": "https://github.com/dtolnay/thiserror",
-      "licenseTextHashes": [
-        "30fefc3a7d6a0041541858293bcbea2dde4caa4c0a5802f996a7f7e8c0085652",
-        "85ad950cce8752f716dbf49be95b2639172cb49f291336d57f1fdc9989e38179"
-      ]
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "thiserror-impl",
-      "version": "2.0.21",
+      "version": "2.0.27",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/dtolnay/thiserror",
       "licenseTextHashes": [
@@ -4511,18 +4510,7 @@
     {
       "ecosystem": "cargo",
       "name": "thiserror",
-      "version": "2.0.20",
-      "license": "MIT OR Apache-2.0",
-      "sourceUrl": "https://github.com/dtolnay/thiserror",
-      "licenseTextHashes": [
-        "30fefc3a7d6a0041541858293bcbea2dde4caa4c0a5802f996a7f7e8c0085652",
-        "85ad950cce8752f716dbf49be95b2639172cb49f291336d57f1fdc9989e38179"
-      ]
-    },
-    {
-      "ecosystem": "cargo",
-      "name": "thiserror",
-      "version": "2.0.21",
+      "version": "2.0.27",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/dtolnay/thiserror",
       "licenseTextHashes": [
@@ -4987,7 +4975,7 @@
     {
       "ecosystem": "cargo",
       "name": "uuid",
-      "version": "1.29.3",
+      "version": "1.30.0",
       "license": "Apache-2.0 OR MIT",
       "sourceUrl": "https://github.com/uuid-rs/uuid",
       "licenseTextHashes": [
@@ -5132,7 +5120,7 @@
     {
       "ecosystem": "cargo",
       "name": "webbrowser",
-      "version": "1.2.8",
+      "version": "1.2.9",
       "license": "MIT OR Apache-2.0",
       "sourceUrl": "https://github.com/amodm/webbrowser-rs",
       "licenseTextHashes": [
@@ -5521,17 +5509,6 @@
     },
     {
       "ecosystem": "cargo",
-      "name": "windows-sys",
-      "version": "0.52.0",
-      "license": "MIT OR Apache-2.0",
-      "sourceUrl": "https://github.com/microsoft/windows-rs",
-      "licenseTextHashes": [
-        "783829b43aacb86cb8e6cedcd777210c13f2081aae94419cc7a30e112977d488",
-        "ff82c90f84945c60601e96b43246009b9bc589f3ebe1cd8a0fd39a3520d8c310"
-      ]
-    },
-    {
-      "ecosystem": "cargo",
       "name": "windows-targets",
       "version": "0.52.6",
       "license": "MIT OR Apache-2.0",
@@ -5793,7 +5770,7 @@
     {
       "ecosystem": "cargo",
       "name": "zip",
-      "version": "9.10.0",
+      "version": "9.10.1",
       "license": "MIT",
       "sourceUrl": "https://github.com/zip-rs/zip2",
       "licenseTextHashes": [
@@ -8235,7 +8212,7 @@
         "LICENSE-MIT"
       ],
       "components": [
-        "cargo:uuid@1.29.3"
+        "cargo:uuid@1.30.0"
       ]
     },
     {
@@ -8245,7 +8222,8 @@
       ],
       "components": [
         "cargo:quick-xml@0.41.0",
-        "cargo:quick-xml@0.42.0"
+        "cargo:quick-xml@0.42.0",
+        "cargo:quick-xml@0.43.0"
       ]
     },
     {
@@ -8917,11 +8895,9 @@
         "cargo:system-deps@7.0.8",
         "cargo:system-deps@9.0.1",
         "cargo:thiserror-impl@1.0.69",
-        "cargo:thiserror-impl@2.0.20",
-        "cargo:thiserror-impl@2.0.21",
+        "cargo:thiserror-impl@2.0.27",
         "cargo:thiserror@1.0.69",
-        "cargo:thiserror@2.0.20",
-        "cargo:thiserror@2.0.21",
+        "cargo:thiserror@2.0.27",
         "cargo:typed-path@0.13.0",
         "cargo:typeid@1.0.3",
         "cargo:unicode-ident@1.0.24",
@@ -9414,7 +9390,7 @@
         "LICENCE"
       ],
       "components": [
-        "cargo:plist@1.10.5"
+        "cargo:plist@1.11.0"
       ]
     },
     {
@@ -9567,7 +9543,7 @@
         "LICENSE"
       ],
       "components": [
-        "cargo:zip@9.10.0"
+        "cargo:zip@9.10.1"
       ]
     },
     {
@@ -9813,7 +9789,6 @@
         "cargo:windows-strings@0.101.0",
         "cargo:windows-strings@0.5.1",
         "cargo:windows-sys@0.101.0",
-        "cargo:windows-sys@0.52.0",
         "cargo:windows-sys@0.59.0",
         "cargo:windows-sys@0.60.2",
         "cargo:windows-sys@0.61.2",
@@ -9899,7 +9874,7 @@
       ],
       "components": [
         "cargo:smallvec@1.16.1",
-        "cargo:smallvec@1.16.6"
+        "cargo:smallvec@1.16.7"
       ]
     },
     {
@@ -9955,7 +9930,7 @@
         "LICENSE-APACHE"
       ],
       "components": [
-        "cargo:webbrowser@1.2.8"
+        "cargo:webbrowser@1.2.9"
       ]
     },
     {
@@ -10029,7 +10004,7 @@
         "cargo:dyn-clone@1.0.20",
         "cargo:erased-serde@0.4.10",
         "cargo:itoa@1.0.18",
-        "cargo:libc@0.2.191",
+        "cargo:libc@0.2.192",
         "cargo:pastey@0.2.3",
         "cargo:prettyplease@0.3.0",
         "cargo:proc-macro2@1.0.107",
@@ -10054,11 +10029,9 @@
         "cargo:syn@3.0.4",
         "cargo:syn@3.0.6",
         "cargo:thiserror-impl@1.0.69",
-        "cargo:thiserror-impl@2.0.20",
-        "cargo:thiserror-impl@2.0.21",
+        "cargo:thiserror-impl@2.0.27",
         "cargo:thiserror@1.0.69",
-        "cargo:thiserror@2.0.20",
-        "cargo:thiserror@2.0.21",
+        "cargo:thiserror@2.0.27",
         "cargo:typed-path@0.13.0",
         "cargo:typeid@1.0.3",
         "cargo:unicode-ident@1.0.24",
@@ -10181,7 +10154,7 @@
         "LICENSE-MIT"
       ],
       "components": [
-        "cargo:webbrowser@1.2.8"
+        "cargo:webbrowser@1.2.9"
       ]
     },
     {
@@ -10332,7 +10305,7 @@
         "cargo:signal-hook@0.4.6",
         "cargo:simd_cesu8@1.2.0",
         "cargo:smallvec@1.16.1",
-        "cargo:smallvec@1.16.6",
+        "cargo:smallvec@1.16.7",
         "cargo:socket2@0.6.7",
         "cargo:stable_deref_trait@1.2.1",
         "cargo:string_cache@0.11.0",
@@ -10348,7 +10321,7 @@
         "cargo:unicode-normalization@0.1.26",
         "cargo:unicode-segmentation@1.13.3",
         "cargo:url@2.5.9",
-        "cargo:uuid@1.29.3",
+        "cargo:uuid@1.30.0",
         "cargo:version_check@0.9.5",
         "cargo:web_atoms@0.3.0",
         "cargo:window-vibrancy@0.8.1",
@@ -10985,7 +10958,7 @@
         "LICENSE-MIT"
       ],
       "components": [
-        "cargo:libc@0.2.191"
+        "cargo:libc@0.2.192"
       ]
     },
     {
@@ -11520,8 +11493,8 @@
         "LICENSE"
       ],
       "components": [
-        "cargo:rmcp-macros@3.16.0",
-        "cargo:rmcp@3.16.0"
+        "cargo:rmcp-macros@3.17.0",
+        "cargo:rmcp@3.17.0"
       ]
     },
     {
@@ -11653,7 +11626,6 @@
         "cargo:windows-strings@0.101.0",
         "cargo:windows-strings@0.5.1",
         "cargo:windows-sys@0.101.0",
-        "cargo:windows-sys@0.52.0",
         "cargo:windows-sys@0.59.0",
         "cargo:windows-sys@0.60.2",
         "cargo:windows-sys@0.61.2",
