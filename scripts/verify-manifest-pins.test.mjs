@@ -187,7 +187,7 @@ test('the Capacitor CLI stays on a release without the xcode dependency chain', 
   const spec = readJson('apps/android/package.json').devDependencies['@capacitor/cli'];
   assert.match(spec, /^\d+\.\d+\.\d+$/, '@capacitor/cli must stay an exact version');
   assert.equal(readJson('apps/ios/package.json').devDependencies['@capacitor/cli'], spec);
-  assert.equal(readJson('package.json').overrides['@capacitor/cli'].tar, '8.0.4');
+  assert.equal(readJson('package.json').overrides['@capacitor/cli'].tar, '8.2.3');
   const lockedCopies = Object.entries(lock.packages)
     .filter(([path]) => path === 'node_modules/@capacitor/cli' || path.endsWith('/node_modules/@capacitor/cli'))
     .map(([, entry]) => entry);
@@ -196,7 +196,7 @@ test('the Capacitor CLI stays on a release without the xcode dependency chain', 
     assert.equal(locked.version, spec, `@capacitor/cli ${locked.version} does not match ${spec}`);
     assert.ok(!('xcode' in (locked.dependencies ?? {})), `@capacitor/cli ${locked.version} depends on xcode`);
   }
-  assert.equal(lock.packages['node_modules/tar']?.version, '8.0.4', 'the lockfile does not apply the CLI tar security override');
+  assert.equal(lock.packages['node_modules/tar']?.version, '8.2.3', 'the lockfile does not apply the CLI tar security override');
   const crossSpawnVersions = Object.entries(lock.packages)
     .filter(([path]) => path === 'node_modules/cross-spawn' || path.endsWith('/node_modules/cross-spawn'))
     .map(([, entry]) => entry.version);
