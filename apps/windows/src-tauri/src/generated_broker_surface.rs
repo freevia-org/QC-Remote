@@ -59,6 +59,34 @@ impl BrokerReleaseMarker {
     }
 }
 
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum ConnectionRole {
+    #[default]
+    Participant,
+    Observer {
+        idle_policy_minutes: Option<u32>,
+    },
+}
+
+impl ConnectionRole {
+    pub fn wire_name(&self) -> &'static str {
+        match self {
+            Self::Participant => "participant",
+            Self::Observer { .. } => "observer",
+        }
+    }
+
+    pub fn from_wire(role: &str, idle_policy_minutes: Option<u32>) -> Option<Self> {
+        match role {
+            "participant" => Some(Self::Participant),
+            "observer" => Some(Self::Observer {
+                idle_policy_minutes,
+            }),
+            _ => None,
+        }
+    }
+}
+
 #[cfg(test)]
 mod release_marker_tests {
     use super::BrokerReleaseMarker;
@@ -107,34 +135,6 @@ mod release_marker_tests {
             serde_json::json!({"instanceId": "generation-123", "forced": "true"}),
         ] {
             assert!(serde_json::from_value::<BrokerReleaseMarker>(invalid).is_err());
-        }
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub enum ConnectionRole {
-    #[default]
-    Participant,
-    Observer {
-        idle_policy_minutes: Option<u32>,
-    },
-}
-
-impl ConnectionRole {
-    pub fn wire_name(&self) -> &'static str {
-        match self {
-            Self::Participant => "participant",
-            Self::Observer { .. } => "observer",
-        }
-    }
-
-    pub fn from_wire(role: &str, idle_policy_minutes: Option<u32>) -> Option<Self> {
-        match role {
-            "participant" => Some(Self::Participant),
-            "observer" => Some(Self::Observer {
-                idle_policy_minutes,
-            }),
-            _ => None,
         }
     }
 }
